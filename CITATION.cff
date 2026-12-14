@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use nanoLoop, please cite it as below, and cite the papers it builds on."
+title: "nanoLoop: a minimal lab and FLOP-normalized benchmark for tiny looped reasoning models"
+authors:
+  - name: "nanoLoop contributors"
+type: software
+license: MIT
+version: 0.1.0
+date-released: 2026-12-14
+repository-code: "https://github.com/AdarshJ173/nanoLoop"
