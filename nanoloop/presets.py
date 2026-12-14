@@ -20,7 +20,7 @@ TASKS = {
                                 min_lr_ratio=0.01, beta2=0.95, warmup=150), 0.025, 0.01, 0.005),
     "gol": (dict(grid_max=8, k_max=4), dict(n_train=100_000, steps=800, batch=512, lr=5e-4, weight_decay=0.1,
                                           min_lr_ratio=0.1, beta2=0.95, warmup=80), 0.1, 0.0, 0.005),
-    "maze": (dict(n_min=2, n_train_max=3, n_max=4), dict(n_train=100_000, steps=800, batch=512, lr=5e-4,
+    "maze": (dict(n_min=2, n_train_max=4, n_max=5), dict(n_train=100_000, steps=800, batch=512, lr=5e-4,
                                                          weight_decay=0.1, min_lr_ratio=0.01, beta2=0.995,
                                                          warmup=80), 0.01, 0.0, 0.005),
     "sudoku": (dict(train_tier="easy"), dict(n_train=100_000, steps=800, batch=512, lr=3e-4, weight_decay=0.1,
