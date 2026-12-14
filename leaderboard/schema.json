@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "nanoLoop leaderboard submission",
+  "type": "object",
+  "required": ["name", "author", "task", "flop_tier", "description", "code_url", "runs"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string"},
+    "author": {"type": "string"},
+    "task": {"type": "string", "enum": ["arithmetic", "gol", "maze", "sudoku"]},
+    "task_kwargs": {"type": "object"},
+    "flop_tier": {"type": "string", "enum": ["S", "M", "L"]},
+    "description": {"type": "string"},
+    "code_url": {"type": "string"},
+    "runs": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["seed", "params", "train_flops", "inference_flops_per_sample", "wall_sec",
+                     "physical_batch_size", "effective_batch_size", "metrics"],
+        "properties": {
+          "seed": {"type": "integer", "minimum": 0},
+          "params": {"type": "integer", "minimum": 1},
+          "train_flops": {"type": "number", "minimum": 0},
+          "inference_flops_per_sample": {"type": "number", "minimum": 0},
+          "wall_sec": {"type": "number", "minimum": 0},
+          "physical_batch_size": {"type": "integer", "minimum": 1},
+          "effective_batch_size": {"type": "integer", "minimum": 1},
+          "metrics": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}}
+        }
+      }
+    }
+  }
+}
