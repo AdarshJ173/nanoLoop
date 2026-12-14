@@ -8,6 +8,7 @@ already exists, so the runner can be killed and resumed at any point without los
     python experiments/run_speedrun.py --phase 1 --dry-run  # list jobs and FLOP estimates only
 """
 import argparse
+import gc
 import json
 import os
 import sys
@@ -74,6 +75,8 @@ def phase1_jobs(a):
             seeds = SEEDS if (v in ("loop_stab", "dense_flop") or task in a.all_seed_tasks) else SEEDS[:1]
             for s in seeds:
                 cfg = cfg_for(v, task, s)
+                if v == "dense_flop" and cfg.batch > 64:  # 48-layer net: halve the physical batch to fit 24 GB;
+                    cfg = replace(cfg, batch=cfg.batch // 2, accum=cfg.accum * 2)  # effective batch unchanged
                 jobs.append((cfg.name, lambda c=cfg, v=v, t=task: train_job(
                     c, {"experiment": "core", "variant": v, "task": t}, a.scale)))
     t = "arithmetic"
@@ -190,6 +193,9 @@ def main():
         except Exception:
             traceback.print_exc()
             print(f"[failed] {name}", flush=True)
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
     print(f"[done] phase {a.phase} in {time.time() - t0:.0f}s", flush=True)
 
 
