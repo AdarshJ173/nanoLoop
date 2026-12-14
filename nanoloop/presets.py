@@ -44,7 +44,8 @@ def model_for(variant, task, seq_len, vocab_size, **over):
         return dict(base, arch="dense", dropout_core=dc)
     if variant == "dense_flop":   # same width, depth chosen so forward FLOPs match loop_stab
         loop = ModelConfig(vocab_size=vocab_size, seq_len=seq_len, **stab)
-        return dict(base, arch="dense", dropout_core=dc, n_layers=flop_matched_dense_layers(loop, seq_len))
+        return dict(base, arch="dense", dropout_core=dc, norm="pre",  # 48-layer post-norm stack does not train
+                    n_layers=flop_matched_dense_layers(loop, seq_len))
     raise ValueError(variant)
 
 
