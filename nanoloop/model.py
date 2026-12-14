@@ -11,6 +11,12 @@ Update rules U:
     accum      : z <- z + f(...)                               (unbounded residual, stress-test control)
     stabilized : D = f(...) - z ; r = |D|/(|z|+eps) ; D <- D / max(r/tau, 1)   (scale detached)
                  a = sigmoid(w.(gate input) + b) ; z <- RMSNorm(z + a*D)
+                 `stab` picks which of the three parts are on ("bound+gate+norm" = full; "" = naive),
+                 which is how the stabilizer ablation adds one part at a time to the naive recurrence.
+Deep supervision (deep_sup="depth"): during training each batch runs H ~ U{h_min..h_max} H-cycles instead
+of h_cycles. With mean(H) == h_cycles the expected forward FLOPs are unchanged and the backward FLOPs are
+exactly unchanged (only the final K_H cycles carry gradients), so the model learns to give the right answer
+at many depths -- including deeper than it is run at test time -- for zero extra training compute.
 Truncated gradient horizon (K_L, K_H): only the final K_H H-cycles, and inside each of them only the
 final K_L L-cycles, are run with autograd enabled; everything earlier runs under no_grad.
 """
@@ -41,6 +47,10 @@ class ModelConfig:
     state_noise: float = 0.0     # eta: u <- u + eta*|u|*eps at the start of each training ACT step
     halt_weight: float = 0.5     # weight of the halting-head BCE loss
     norm: str = "post"           # "post" (recipe) | "pre" (+ final norm; used for the deep dense baseline)
+    stab: str = "bound+gate+norm"  # parts of the stabilized update that are on (ablation)
+    deep_sup: str = ""           # "" | "depth": random H-cycles per training batch (see module docstring)
+    h_min: int = 2
+    h_max: int = 6
 
     def to_dict(self):
         return asdict(self)
@@ -161,16 +171,25 @@ class NanoLoop(nn.Module):
             return cand
         if mode == "accum":
             return z + cand
-        delta = cand - z
-        r = delta.norm(dim=-1, keepdim=True) / (z.norm(dim=-1, keepdim=True) + 1e-8)
-        delta = delta / torch.clamp(r / self.c.tau, min=1.0).detach()
+        parts, delta = self.c.stab, cand - z
+        if "bound" in parts:
+            r = delta.norm(dim=-1, keepdim=True) / (z.norm(dim=-1, keepdim=True) + 1e-8)
+            delta = delta / torch.clamp(r / self.c.tau, min=1.0).detach()
         gate, norm = (self.gate_L, self.norm_L) if which == "L" else (self.gate_H, self.norm_H)
-        return norm(z + torch.sigmoid(gate(gate_in)) * delta)
+        z = z + (torch.sigmoid(gate(gate_in)) * delta if "gate" in parts else delta)
+        return norm(z) if "norm" in parts else z
 
-    def act_step(self, xe, zH, zL, grad=True, trace=None):
+    def train_depth(self):
+        """H-cycles for this training batch: random under deep supervision, else the fixed h_cycles."""
+        c = self.c
+        if self.training and c.deep_sup == "depth":
+            return int(torch.randint(c.h_min, c.h_max + 1, (1,)))
+        return c.h_cycles
+
+    def act_step(self, xe, zH, zL, grad=True, trace=None, h_cycles=None):
         """One ACT step = H cycles of (L low-level updates + 1 high-level update), truncated BPTT."""
         c, M = self.c, self.masks or {}
-        H, L = c.h_cycles, c.l_cycles
+        H, L = h_cycles or c.h_cycles, c.l_cycles
         kh = H if c.k_h <= 0 else min(c.k_h, H)
         kl = L if c.k_l <= 0 else min(c.k_l, L)
         xd = drop(xe, M.get("x"))
@@ -213,11 +232,12 @@ class NanoLoop(nn.Module):
                 losses.append(self.loss(logits, q, labels))
         else:
             zH, zL = self.init_carry(B, S)
+            H = self.train_depth()
             for t in range(steps or c.act_steps):
                 if t > 0:
                     zH, zL = zH.detach(), zL.detach()  # carry detached between ACT steps
                 xe_t, zH, zL = self.add_state_noise(xe, zH, zL)
-                zH, zL = self.act_step(xe_t, zH, zL, grad=torch.is_grad_enabled())
+                zH, zL = self.act_step(xe_t, zH, zL, grad=torch.is_grad_enabled(), h_cycles=H)
                 logits, q = self.readout(zH)
                 if labels is not None:
                     losses.append(self.loss(logits, q, labels))

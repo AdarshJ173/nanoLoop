@@ -27,9 +27,13 @@ TASKS = {
                                             min_lr_ratio=1.0, beta2=0.95, warmup=80), 0.01, 0.0, 0.005),
 }
 
-VARIANTS = ("dense_param", "dense_flop", "loop_naive", "loop_stab")
+VARIANTS = ("dense_param", "dense_flop", "loop_naive", "loop_stab", "loop_deepsup")
+# Stabilizer ablation (v0.2): Loop-Naive plus exactly one stabilizer each.
+ABLATIONS = ("naive_bound", "naive_gate", "naive_cdrop", "naive_noise")
 LABELS = {"dense_param": "Dense-ParamMatched", "dense_flop": "Dense-FLOPMatched", "loop_naive": "Loop-Naive",
-          "loop_stab": "Loop-Stabilized"}
+          "loop_stab": "Loop-Stabilized", "loop_deepsup": "Loop-DeepSup",
+          "naive_bound": "Naive + bounded update", "naive_gate": "Naive + learned gate",
+          "naive_cdrop": "Naive + consistent dropout", "naive_noise": "Naive + state noise"}
 
 
 def model_for(variant, task, seq_len, vocab_size, **over):
@@ -38,8 +42,17 @@ def model_for(variant, task, seq_len, vocab_size, **over):
     stab = dict(base, arch="loop", update="stabilized", dropout_core=dc, dropout_state=ds, state_noise=eta)
     if variant == "loop_stab":
         return stab
+    naive = dict(stab, update="naive", dropout_core=0.0, dropout_state=0.0, state_noise=0.0)
     if variant == "loop_naive":  # same shared block and schedule, HRM/TRM base recurrence, no stabilizers
-        return dict(stab, update="naive", dropout_core=0.0, dropout_state=0.0, state_noise=0.0)
+        return naive
+    if variant == "loop_deepsup":  # Loop-Naive + random training depth H ~ U{2..6} (mean 4 = h_cycles)
+        return dict(naive, deep_sup="depth", h_min=2, h_max=6)
+    if variant in ("naive_bound", "naive_gate"):  # stabilized update with only one part on (no RMSNorm)
+        return dict(naive, update="stabilized", stab=variant.split("_")[1])
+    if variant == "naive_cdrop":
+        return dict(naive, dropout_core=dc, dropout_state=ds)
+    if variant == "naive_noise":
+        return dict(naive, state_noise=eta)
     if variant == "dense_param":  # same parameter count: the n-layer block applied once
         return dict(base, arch="dense", dropout_core=dc)
     if variant == "dense_flop":   # same width, depth chosen so forward FLOPs match loop_stab

@@ -5,11 +5,12 @@ import re
 import statistics as st
 from collections import defaultdict
 
-from .presets import LABELS, VARIANTS
+from .presets import ABLATIONS, LABELS, VARIANTS
 from .report import ROOT, fmt_flops, load_results, ms, verdict
 
 FIG = os.path.join(ROOT, "docs", "figures")
 H1_THRESHOLD, H2_THRESHOLD = 3.0, 2.5
+HEADLINE = ("loop_naive", "loop_stab", "loop_deepsup")  # each is compared with Dense-FLOPMatched
 PRIMARY = {"arithmetic": ["ood"], "gol": ["ood_h1", "ood_h2", "ood_h3", "ood_h10"], "maze": ["ood_n5"],
            "sudoku": ["ood_hard"]}
 
@@ -33,7 +34,7 @@ def core_tables():
                     f" | {fmt_flops(st.mean(r['train_flops'] for r in rs))} | {len(rs)} | "
                     + " | ".join(ms(r["metrics"][s] for r in rs) for s in splits) + " |")
             out.append(line)
-            if v in ("dense_flop", "loop_stab"):
+            if v in HEADLINE + ("dense_flop",):
                 headline.append((task, v, rs, splits))
     return "\n".join(out) or "_not run yet_", headline
 
@@ -48,23 +49,28 @@ def headline_table(headline):
     by = defaultdict(dict)
     for task, v, rs, splits in headline:
         by[task][v] = (rs, splits)
-    lines = ["| Task | Split | Dense-FLOPMatched | Loop-Stabilized | Paired Δ (loop − dense) | Verdict |",
-             "|---|---|---|---|---|---|"]
+    lines = ["| Task | Split | Model | Model acc | Dense-FLOPMatched | Paired Δ (model − dense) | Seeds | Verdict |",
+             "|---|---|---|---|---|---|---|---|"]
     for task, d in by.items():
-        if len(d) < 2:
+        if "dense_flop" not in d:
             continue
-        (dr, splits), (lr, _) = d["dense_flop"], d["loop_stab"]
-        for s in splits:
-            dl = paired(lr, dr, s)
-            lines.append(f"| {task} | {s} | {ms(r['metrics'][s] for r in dr)} | {ms(r['metrics'][s] for r in lr)}"
-                         f" | {ms(dl)} | {verdict(dl, 2.5)} |")
+        dr, splits = d["dense_flop"]
+        for v in HEADLINE:
+            if v not in d:
+                continue
+            lr = d[v][0]
+            for s in splits:
+                dl = paired(lr, dr, s)
+                lines.append(f"| {task} | {s} | {LABELS[v]} | {ms(r['metrics'][s] for r in lr)} | "
+                             f"{ms(r['metrics'][s] for r in dr)} | {ms(dl)} | {len(dl)} | {verdict(dl, 2.5)} |")
     return "\n".join(lines) if len(lines) > 2 else "_not run yet_"
 
 
 def flop_parity():
     rows = load_results("train", experiment="core")
-    seen, lines = set(), ["| Task | Model | Layer applications / ex | Fwd FLOPs/ex | ratio to Loop-Stabilized |",
-                          "|---|---|---|---|---|"]
+    seen = set()
+    lines = ["| Task | Model | Layer applications / ex | Fwd FLOPs/ex | ratio to Loop-Stabilized | "
+             "Measured train layer apps / ex (fwd, grad) vs. expected |", "|---|---|---|---|---|---|"]
     ref = {r["task"]: r["inference_flops_per_sample"] for r in rows if r["tags"]["variant"] == "loop_stab"}
     for r in sorted(rows, key=lambda r: (r["task"], VARIANTS.index(r["tags"]["variant"]))):
         key = (r["task"], r["tags"]["variant"])
@@ -73,8 +79,12 @@ def flop_parity():
         seen.add(key)
         mc = r["model_config"]
         apps = mc["n_layers"] if mc["arch"] == "dense" else mc.get("act_steps", 1) * mc["h_cycles"] * (mc["l_cycles"] + 1) * mc["n_layers"]
+        mcomp = [x["measured_compute"] for x in rows if (x["task"], x["tags"]["variant"]) == key and "measured_compute" in x]
+        meas = "–" if not mcomp else (
+            f"{st.mean(m['layer_apps_fwd_per_ex'] for m in mcomp):.2f}, {st.mean(m['layer_apps_grad_per_ex'] for m in mcomp):.0f}"
+            f" vs. {mcomp[0]['expected_layer_apps_fwd_per_ex']:.2f}, {mcomp[0]['expected_layer_apps_grad_per_ex']:.0f}")
         lines.append(f"| {r['task']} | {LABELS[key[1]]} | {apps} | {fmt_flops(r['inference_flops_per_sample'])} | "
-                     f"{r['inference_flops_per_sample'] / ref[r['task']]:.3f} |")
+                     f"{r['inference_flops_per_sample'] / ref[r['task']]:.3f} | {meas} |")
     return "\n".join(lines) if len(lines) > 2 else "_not run yet_"
 
 
@@ -105,6 +115,26 @@ def batch_table():
     return "\n".join(lines)
 
 
+def stab_ablation_table():
+    """GoL seed 0: Loop-Naive, Loop-Naive plus one stabilizer, and the full Loop-Stabilized recipe."""
+    rows = {r["tags"]["variant"]: r for r in load_results("train", experiment="stab_ablation")}
+    core = load_results("train", experiment="core", task="gol")
+    for v in ("loop_naive", "loop_stab"):
+        rows.update({v: r for r in core if r["tags"]["variant"] == v and r["seed"] == 0})
+    order = [v for v in ("loop_naive",) + ABLATIONS + ("loop_stab",) if v in rows]
+    if len(order) < 3:
+        return "_not run yet_"
+    splits = list(rows["loop_naive"]["metrics"])
+    lines = ["| Model | " + " | ".join(splits) + " | Δ vs. Loop-Naive (mean over splits) |",
+             "|---" * (2 + len(splits)) + "|"]
+    base = rows["loop_naive"]["metrics"]
+    for v in order:
+        m = rows[v]["metrics"]
+        dl = st.mean(m[k] - base[k] for k in splits)
+        lines.append(f"| {LABELS[v]} | " + " | ".join(f"{m[k]:.1f}" for k in splits) + f" | {dl:+.1f} |")
+    return "\n".join(lines) + "\n\nOne seed only, so differences under ~5 points are within seed noise (Loop-Naive's ID std over 3 seeds is ~3 pts)."
+
+
 def stability_section():
     out = []
     for r in load_results("stability"):
@@ -122,20 +152,25 @@ def stability_section():
 
 def h1_section(plots=True):
     res = load_results("ttc")
-    by = defaultdict(lambda: defaultdict(dict))  # task -> (split, method, mult) -> seed -> acc
-    flops = defaultdict(list)
+    by = defaultdict(lambda: defaultdict(dict))  # (task, variant) -> (split, method, mult) -> seed -> acc
+    flops, halts = defaultdict(list), defaultdict(list)
     for r in res:
+        key = (r["tags"]["task"], r["tags"].get("variant", "loop_stab"))
         for row in r["rows"]:
-            by[r["tags"]["task"]][(row["split"], row["method"], row["mult"])][r["tags"]["seed"]] = row["acc"]
-            flops[(r["tags"]["task"], row["split"], row["method"], row["mult"])].append(row["flops_ratio"])
+            by[key][(row["split"], row["method"], row["mult"])][r["tags"]["seed"]] = row["acc"]
+            flops[key + (row["split"], row["method"], row["mult"])].append(row["flops_ratio"])
+            if "halt_frac" in row:
+                halts[key + (row["split"], row["method"], row["mult"])].append(row["halt_frac"])
     out, verdicts = [], []
-    for task, d in by.items():
+    for (task, var), d in sorted(by.items(), key=lambda kv: (kv[0][0], HEADLINE.index(kv[0][1]))):
         splits = sorted({k[0] for k in d}, key=lambda s: (s != "id", s))
         methods = sorted({k[1] for k in d}, key=lambda m: (m != "blind", m))
         mults = sorted({k[2] for k in d})
+        out.append(f"\n#### {task} — {LABELS[var]}\n")
         for split in splits:
-            out.append(f"\n**{task} / {split}** — accuracy (mean ± std over seeds) at matched inference FLOPs; "
-                       "Δ = paired delta vs. blind looping at the same budget\n")
+            out.append(f"\n**{task} / {LABELS[var]} / {split}** — accuracy (mean ± std over seeds) at matched "
+                       "inference FLOPs; Δ = paired delta vs. blind looping at the same budget; contraction cells "
+                       "show [FLOPs spent × base, share of examples that halted early]\n")
             out.append("| Method | " + " | ".join(f"{m}× FLOPs" for m in mults) + " |")
             out.append("|---" * (1 + len(mults)) + "|")
             for meth in methods:
@@ -143,26 +178,29 @@ def h1_section(plots=True):
                 for m in mults:
                     acc = d[(split, meth, m)]
                     cell = ms(acc.values())
+                    b1 = d[(split, "blind", 1)] if 1 in mults else {}
+                    d1 = [acc[s] - b1[s] for s in sorted(set(acc) & set(b1))]
                     if meth != "blind":
                         bl = d[(split, "blind", m)]
                         dl = [acc[s] - bl[s] for s in sorted(set(acc) & set(bl))]
                         v = verdict(dl, H1_THRESHOLD)
                         cell += f" (Δ {ms(dl)}{', **' + v + '**' if v in ('WIN', 'LOSS') else ''})"
-                        if m > 1 and split in PRIMARY.get(task, []):
-                            b1 = d[(split, "blind", 1)] if 1 in mults else {}
-                            d1 = [acc[s] - b1[s] for s in sorted(set(acc) & set(b1))]
-                            verdicts.append((task, split, meth, m, dl, v, d1))
-                    fr = flops[(task, split, meth, m)]
-                    if meth == "contraction" and fr:
-                        cell += f" [{st.mean(fr):.2f}×]"
+                    else:
+                        dl, v = d1, verdict(d1, H1_THRESHOLD)
+                    if m > 1 and split in PRIMARY.get(task, []):
+                        verdicts.append((task, var, split, meth, m, dl, v, d1))
+                    k = (task, var, split, meth, m)
+                    if meth.startswith("contraction") and flops[k]:
+                        hf = f", {100 * st.mean(halts[k]):.0f}% halted" if halts[k] else ""
+                        cell += f" [{st.mean(flops[k]):.2f}×{hf}]"
                     cells.append(cell)
                 out.append(f"| {meth} | " + " | ".join(cells) + " |")
         if plots:
-            _plot_ttc(task, d, flops, splits, methods, mults)
+            _plot_ttc(task, var, d, flops, splits, methods, mults)
     return "\n".join(out) or "_not run yet_", verdicts
 
 
-def _plot_ttc(task, d, flops, splits, methods, mults):
+def _plot_ttc(task, var, d, flops, splits, methods, mults):
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -173,18 +211,18 @@ def _plot_ttc(task, d, flops, splits, methods, mults):
     fig, axes = plt.subplots(1, len(ood), figsize=(4 * len(ood), 3.2), squeeze=False)
     for ax, split in zip(axes[0], ood):
         for meth in methods:
-            xs = [st.mean(flops[(task, split, meth, m)]) for m in mults]
+            xs = [st.mean(flops[(task, var, split, meth, m)]) for m in mults]
             ys = [st.mean(d[(split, meth, m)].values()) for m in mults]
             ax.plot(xs, ys, marker="o", label=meth)
         ax.set_xscale("log", base=2)
-        ax.set_title(f"{task} / {split}")
+        ax.set_title(f"{task} / {LABELS[var]} / {split}", fontsize=9)
         ax.set_xlabel("inference FLOPs (× base pass)")
         ax.set_ylabel("exact accuracy (%)")
         ax.grid(alpha=0.3)
     axes[0][0].legend(fontsize=7)
     fig.tight_layout()
     os.makedirs(FIG, exist_ok=True)
-    fig.savefig(os.path.join(FIG, f"ttc_{task}.png"), dpi=120)
+    fig.savefig(os.path.join(FIG, f"ttc_{task}{'' if var == 'loop_stab' else '_' + var}.png"), dpi=120)
     plt.close(fig)
 
 
@@ -192,14 +230,14 @@ def h2_section():
     rows = load_results("train", experiment="h2")
     by = defaultdict(lambda: defaultdict(dict))
     for r in rows:
-        by[r["task"]][r["tags"]["arm"]][r["seed"]] = r
+        by[(r["task"], r["tags"].get("variant", "loop_stab"))][r["tags"]["arm"]][r["seed"]] = r
     out, verdicts = [], []
-    for task, arms in by.items():
+    for (task, var), arms in by.items():
         if "distill" not in arms or "extra" not in arms:
             continue
         seeds = sorted(set(arms["distill"]) & set(arms["extra"]))
         splits = list(arms["distill"][seeds[0]]["metrics"])
-        out.append(f"\n**{task}** — both arms continue the same Phase-1 Loop-Stabilized checkpoint with identical "
+        out.append(f"\n**{task} / {LABELS[var]}** — both arms continue the same Phase-1 checkpoint with identical "
                    "extra training FLOPs (teacher passes included)\n")
         out.append("| Seed | Extra FLOPs distill / standard | " + " | ".join(
             f"{s}: distill / standard / Δ" for s in splits) + " |")
@@ -212,7 +250,12 @@ def h2_section():
         for k in splits:
             if k.startswith("ood"):
                 dl = [arms["distill"][s]["metrics"][k] - arms["extra"][s]["metrics"][k] for s in seeds]
-                verdicts.append((task, k, dl, verdict(dl, H2_THRESHOLD)))
+                verdicts.append((task, var, k, dl, verdict(dl, H2_THRESHOLD)))
+    for g in load_results("gate"):
+        t, v = g["tags"]["task"], g["tags"]["variant"]
+        out.append(f"\nGate for H2 on {t} / {LABELS[v]}: running it twice as deep (2T) vs. 1T changes accuracy by "
+                   f"{g['mean']:+.1f} pts on average over seeds 0-2 and all splits, so H2 was "
+                   f"{'run' if g['run_h2'] else 'skipped (a deeper teacher is worse than the student)'}.")
     return "\n".join(out) or "_not run yet_", verdicts
 
 
@@ -239,46 +282,48 @@ def main():
     core, headline = core_tables()
     h1, v1 = h1_section()
     h2, v2 = h2_section()
-    h1_lines = "\n".join(f"- {t} / {s} / {m} at {x}×: Δ {ms(dl)} → **{v}**" for t, s, m, x, dl, v, _ in v1) or "- not run"
-    wins1 = [w for w in v1 if w[5] == "WIN"]
-    h1_vs1 = "\n".join(
-        f"- {t} / {s} / {m} at {x}×: Δ vs. the 1× model {ms(d1)} → **{verdict(d1, H1_THRESHOLD)}**"
-        for t, s, m, x, dl, v, d1 in wins1)
-    if wins1:
-        h1_vs1 = (f"{len(wins1)} of {len(v1)} comparisons pass the rule. Blind looping loses accuracy past 1×, so the "
-                  "same strategies are also compared with simply stopping at 1× (no extra compute):\n" + h1_vs1)
-    h2_lines = "\n".join(f"- {t} / {s}: Δ {ms(dl)} → **{v}**" for t, s, dl, v in v2) or "- not run"
-    h1_win = any(w[5] == "WIN" for w in v1)
+    h1_lines = "\n".join(
+        f"- {t} / {LABELS[var]} / {s} / {m} at {x}×: Δ {ms(dl)} vs. {'1×' if m == 'blind' else 'blind'} → **{v}**"
+        for t, var, s, m, x, dl, v, _ in v1) or "- not run"
+    wins1 = [w for w in v1 if w[3] != "blind" and w[6] == "WIN"]
+    beat1 = [w for w in v1 if verdict(w[7], H1_THRESHOLD) == "WIN"]
+    h1_vs1 = "\n".join(f"- {t} / {LABELS[var]} / {s} / {m} at {x}×: Δ vs. 1× {ms(d1)} → **WIN**"
+                        for t, var, s, m, x, dl, v, d1 in beat1)
+    h1_vs1 = ("Comparisons that beat simply stopping at 1× (no extra compute):\n" + h1_vs1) if beat1 else (
+        "No method, blind deeper looping included, beats simply stopping at 1× under the win rule." if v1 else "")
+    h2_lines = "\n".join(f"- {t} / {LABELS[var]} / {s}: Δ {ms(dl)} → **{v}**" for t, var, s, dl, v in v2) or "- not run"
     h2_win = any(v == "WIN" for *_, v in v2)
     hl = headline_table(headline)
-    beats_1x = any(verdict(w[6], H1_THRESHOLD) == "WIN" for w in wins1)
+    n_cmp = sum(1 for w in v1 if w[3] != "blind")
     h1_txt = ("not run yet" if not v1 else
-              "NOT SUPPORTED — no strategy beats blind extra looping under the win rule" if not h1_win else
-              f"SUPPORTED against blind looping ({len(wins1)} of {len(v1)} comparisons pass), and a strategy also "
-              "beats stopping at 1×" if beats_1x else
-              f"SUPPORTED only against blind looping ({len(wins1)} of {len(v1)} comparisons pass, with no correction "
-              "for multiple comparisons). No strategy beats simply stopping at 1× under the same rule, so the gain "
-              "comes from avoiding the damage that blind extra looping does, not from finding better answers")
+              f"SUPPORTED: {len(wins1)} of {n_cmp} search-vs-blind comparisons pass, and {len(beat1)} comparisons "
+              "also beat stopping at 1×" if wins1 and beat1 else
+              f"SUPPORTED only against blind looping ({len(wins1)} of {n_cmp} comparisons pass, with no correction "
+              "for multiple comparisons). Nothing beats simply stopping at 1× under the same rule, so the gain "
+              "comes from avoiding the damage that blind extra looping does, not from finding better answers"
+              if wins1 else
+              f"NOT SUPPORTED: no search strategy beats blind extra looping under the win rule"
+              + (f", though {len(beat1)} comparisons beat stopping at 1×" if beat1 else ""))
     h2_txt = ("not run yet" if not v2 else "SUPPORTED" if h2_win
               else "NOT SUPPORTED — spending the same FLOPs on standard training ties or beats self-distillation")
     figs = "\n".join(f"![TTC {os.path.basename(f)[4:-4]}](docs/figures/{os.path.basename(f)})"
                      for f in sorted(glob.glob(os.path.join(FIG, "ttc_*.png")))) if v1 else ""
-    h1_short = "not run yet" if not v1 else ("not supported" if not h1_win else
-                                             "supported" if beats_1x else "supported vs. blind looping only")
+    h1_short = "not run yet" if not v1 else ("supported" if wins1 and beat1 else
+                                             "supported vs. blind looping only" if wins1 else "not supported")
     h2_short = "not run yet" if not v2 else ("supported" if h2_win else "not supported")
     body = f"""# nanoLoop results
 
 _Auto-generated by `nanoloop report` from `leaderboard/results/*.json`. Do not edit by hand._
 
-Win rule for every comparison: paired per-seed delta over seeds 0, 1, 2; **WIN** only if mean Δ ≥ threshold,
-all three deltas have the same (positive) sign and mean Δ > 2× std. Thresholds: +2.5 pts (baselines, H2),
+Win rule for every comparison: paired per-seed delta over all shared seeds (3, or 5 for maze in v0.2);
+**WIN** only if mean Δ ≥ threshold, every delta has the same (positive) sign and mean Δ > 2× std. Thresholds: +2.5 pts (baselines, H2),
 +3.0 pts (H1). Everything else is reported as "no clear difference" (or LOSS if the mirror condition holds).
 Training compute on GPU summed over all logged runs: {gpu_accounting() / 3600:.2f} h of train-loop wall time.
 
 ## 1. Core table (exact accuracy %, mean ± std over seeds)
 {core}
 
-### Headline: Loop-Stabilized vs. Dense-FLOPMatched
+### Headline: each loop model vs. Dense-FLOPMatched
 {hl}
 
 ## 2. FLOP parity breakdown (forward FLOPs per example, matmul only)
@@ -293,10 +338,14 @@ Training compute on GPU summed over all logged runs: {gpu_accounting() / 3600:.2
 ## 5. 64-cycle numerical stability
 {stability_section()}
 
+## 5b. Stabilizer ablation (Game of Life, seed 0): Loop-Naive plus one stabilizer at a time
+{stab_ablation_table()}
+
 ## 6. Hypothesis 1 — where to spend test-time compute
 {h1}
 
-Pre-registered comparisons on the primary OOD splits (budgets 2×, 4×, 8×; threshold +{H1_THRESHOLD}):
+Pre-registered comparisons on the primary OOD splits (budgets 2×, 4×, 8×; threshold +{H1_THRESHOLD}).
+Search methods are compared with blind looping at the same budget; blind looping itself is compared with 1×:
 {h1_lines}
 
 {h1_vs1 if v1 else ""}
@@ -321,6 +370,7 @@ OOD verdicts (threshold +{H2_THRESHOLD}):
 pip install -e .
 python experiments/run_speedrun.py --phase 1   # core table + ablations (RTX 4090, bf16, torch.compile)
 python experiments/run_speedrun.py --phase 2   # TTC showdown + distillation kill test
+python experiments/run_speedrun.py --phase 3   # v0.2: 5-seed maze, stabilizer ablation, deep supervision
 nanoloop report                                # regenerate this file and the figures
 ```
 """

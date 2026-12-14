@@ -35,23 +35,32 @@ def layer_apps(c, steps=None):
     return T * updates_per_step(c) * c.n_layers, T * kh * (kl + 1) * c.n_layers
 
 
+def gated(c):
+    """Whether the update has a learned gate (stabilized update with the 'gate' part on)."""
+    return c.arch == "loop" and c.update == "stabilized" and "gate" in getattr(c, "stab", "bound+gate+norm")
+
+
 def inference_flops(c, S, steps=None):
     """Forward FLOPs per example (what test-time compute is measured in)."""
     if c.arch == "dense":
         return c.n_layers * layer_flops(c, S) + readout_flops(c, S)
     T = steps or c.act_steps
-    gate = 2 * S * c.d_model * updates_per_step(c) if c.update == "stabilized" else 0
+    gate = 2 * S * c.d_model * updates_per_step(c) if gated(c) else 0
     return T * (updates_per_step(c) * c.n_layers * layer_flops(c, S) + gate + readout_flops(c, S))
 
 
 def train_flops_per_example(c, S):
-    """Forward + backward FLOPs for one training example (one optimizer contribution)."""
+    """Forward + backward FLOPs for one training example (one optimizer contribution).
+    Under deep supervision (random H-cycles per batch) this is the expectation over H ~ U{h_min..h_max}."""
+    if c.arch == "loop" and getattr(c, "deep_sup", "") == "depth":
+        hs = range(c.h_min, c.h_max + 1)
+        return sum(train_flops_per_example(replace(c, h_cycles=h, deep_sup=""), S) for h in hs) / len(hs)
     fwd = inference_flops(c, S)
     apps_f, apps_g = layer_apps(c)
     T = 1 if c.arch == "dense" else c.act_steps
     kh = c.h_cycles if c.k_h <= 0 else min(c.k_h, c.h_cycles)
     kl = c.l_cycles if c.k_l <= 0 else min(c.k_l, c.l_cycles)
-    gate_g = 2 * S * c.d_model * T * kh * (kl + 1) if (c.arch == "loop" and c.update == "stabilized") else 0
+    gate_g = 2 * S * c.d_model * T * kh * (kl + 1) if gated(c) else 0
     return fwd + 2 * (apps_g * layer_flops(c, S) + gate_g + T * readout_flops(c, S))
 
 
