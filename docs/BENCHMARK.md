@@ -18,7 +18,7 @@ Known quirk: on Game of Life many random grids die out or freeze within a few st
 | Label | What it is |
 |---|---|
 | Dense-ParamMatched | The same 4-layer block applied once: same parameters, about 1/48 of the loop's forward FLOPs |
-| Dense-FLOPMatched | A dense stack of the same width, deep enough (48 layers for the defaults) to match the loop's forward FLOPs per example |
+| Dense-FLOPMatched | A dense stack of the same width, deep enough (48 layers for the defaults) to match the loop's forward FLOPs per example. It uses pre-norm layers plus a final RMSNorm, because the recipe's post-norm layer stayed at chance loss at 48 layers on arithmetic (that run is kept in `leaderboard/ablations/`). On the GPU it trains with half the physical batch and 2-step gradient accumulation, so the effective batch matches the other rows |
 | Loop-Naive | The loop with `update = naive`: same block, schedule, horizon and optimizer, no bounded update, gate, dropout or noise |
 | Loop-Stabilized | The full 2609.39967 recipe |
 
