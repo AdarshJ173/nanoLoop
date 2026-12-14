@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nanoloop"
+version = "0.1.0"
+description = "Minimal, hackable PyTorch lab and FLOP-normalized benchmark for tiny looped / recursive reasoning models"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = ["torch>=2.5", "numpy"]
+
+[project.optional-dependencies]
+dev = ["pytest", "matplotlib"]
+
+[project.scripts]
+nanoloop = "nanoloop.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["nanoloop*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

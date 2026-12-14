@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+runs/
+*.pt
+*.log
+.venv/
+build/
+dist/
+leaderboard/results/*.tmp
