@@ -136,17 +136,20 @@ def stab_ablation_table():
 
 
 def stability_section():
-    out = []
+    rows = defaultdict(list)
     for r in load_results("stability"):
-        task = r["tags"]["task"]
-        out.append(f"\n**{task}** (64 recurrent H-cycles, 256 ID inputs)\n")
-        out.append("| Model | finite | ‖z_H‖ at cycle 1 / 64 | ‖Δz_H‖/‖z_H‖ at cycle 1 / 64 | acc @ 4/8/16/32/64 cycles |")
-        out.append("|---|---|---|---|---|")
         for name, t in r["runs"].items():
             acc = t.get("acc_vs_steps")
             accs = " / ".join(f"{list(v.values())[0]:.1f}" for v in acc.values()) if acc else "–"
-            out.append(f"| {name} | {t['finite']} | {t['norm'][0]:.3g} / {t['norm'][-1]:.3g} | "
-                       f"{t['rel_step'][0]:.3g} / {t['rel_step'][-1]:.3g} | {accs} |")
+            rows[r["tags"]["task"]].append(
+                (name.startswith("untrained"), name, f"| {name} | {t['finite']} | {t['norm'][0]:.3g} / {t['norm'][-1]:.3g} | "
+                 f"{t['rel_step'][0]:.3g} / {t['rel_step'][-1]:.3g} | {accs} |"))
+    out = []
+    for task in sorted(rows):
+        out.append(f"\n**{task}** (64 recurrent H-cycles, 256 ID inputs)\n")
+        out.append("| Model | finite | ‖z_H‖ at cycle 1 / 64 | ‖Δz_H‖/‖z_H‖ at cycle 1 / 64 | acc @ 4/8/16/32/64 cycles |")
+        out.append("|---|---|---|---|---|")
+        out += [line for *_, line in sorted(rows[task], key=lambda x: (x[0], x[1]))]
     return "\n".join(out) or "_not run yet_"
 
 
@@ -295,21 +298,28 @@ def main():
     h2_win = any(v == "WIN" for *_, v in v2)
     hl = headline_table(headline)
     n_cmp = sum(1 for w in v1 if w[3] != "blind")
-    h1_txt = ("not run yet" if not v1 else
-              f"SUPPORTED: {len(wins1)} of {n_cmp} search-vs-blind comparisons pass, and {len(beat1)} comparisons "
-              "also beat stopping at 1×" if wins1 and beat1 else
-              f"SUPPORTED only against blind looping ({len(wins1)} of {n_cmp} comparisons pass, with no correction "
-              "for multiple comparisons). Nothing beats simply stopping at 1× under the same rule, so the gain "
-              "comes from avoiding the damage that blind extra looping does, not from finding better answers"
-              if wins1 else
-              f"NOT SUPPORTED: no search strategy beats blind extra looping under the win rule"
-              + (f", though {len(beat1)} comparisons beat stopping at 1×" if beat1 else ""))
+    both = [w for w in wins1 if w in beat1]
+    where = lambda ws: ", ".join(sorted({f"{t} / {LABELS[var]}" for t, var, *_ in ws}))
+    if not v1:
+        h1_txt = "not run yet"
+    elif both:
+        h1_txt = (f"SUPPORTED: {len(both)} search settings beat both blind extra looping and stopping at 1× "
+                  f"({where(both)})")
+    elif wins1 or beat1:
+        h1_txt = (f"WEAK / MIXED: {len(wins1)} of {n_cmp} search-vs-blind comparisons pass"
+                  + (f" (all on {where(wins1)}, where blind extra looping collapses)" if wins1 else "")
+                  + f", and {len(beat1)} search settings beat stopping at 1×"
+                  + (f" ({where(beat1)})" if beat1 else "")
+                  + ", but no setting does both under the win rule (no correction for multiple comparisons)")
+    else:
+        h1_txt = "NOT SUPPORTED: no search strategy beats blind extra looping or stopping at 1× under the win rule"
     h2_txt = ("not run yet" if not v2 else "SUPPORTED" if h2_win
               else "NOT SUPPORTED — spending the same FLOPs on standard training ties or beats self-distillation")
     figs = "\n".join(f"![TTC {os.path.basename(f)[4:-4]}](docs/figures/{os.path.basename(f)})"
                      for f in sorted(glob.glob(os.path.join(FIG, "ttc_*.png")))) if v1 else ""
-    h1_short = "not run yet" if not v1 else ("supported" if wins1 and beat1 else
-                                             "supported vs. blind looping only" if wins1 else "not supported")
+    h1_short = ("not run yet" if not v1 else "supported" if both else
+                "weak / mixed (search beats blind looping or stopping at 1×, never both)" if (wins1 or beat1)
+                else "not supported")
     h2_short = "not run yet" if not v2 else ("supported" if h2_win else "not supported")
     body = f"""# nanoLoop results
 
