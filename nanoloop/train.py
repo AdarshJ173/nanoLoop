@@ -8,13 +8,13 @@ import math
 import os
 import subprocess
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 import torch
 
 from .distill import distill_loss, teacher_flops_per_example
 from .eval import evaluate
-from .flops import inference_flops, train_flops_per_example
+from .flops import inference_flops, layer_apps, train_flops_per_example
 from .model import ModelConfig, NanoLoop
 from .optim import EMA, grad_norm, lr_at, make_optimizer
 from .tasks import get_task
@@ -92,6 +92,8 @@ def train(cfg: TrainConfig, device=None, verbose=True, splits=None):
     autocast = torch.autocast("cuda", dtype=torch.bfloat16) if device.type == "cuda" else torch.autocast(
         "cpu", enabled=False)
     log, gnorms, t0, flops = [], [], time.time(), start_flops
+    model.reset_counters()
+    done = 0
     step = 0
     for step in range(cfg.steps):
         if cfg.flop_budget and flops >= cfg.flop_budget:
@@ -117,6 +119,7 @@ def train(cfg: TrainConfig, device=None, verbose=True, splits=None):
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.clip)
         opt.step()
         ema.update(model)
+        done += 1
         flops += per_ex * cfg.batch * cfg.accum
         if not math.isfinite(tot):
             log.append({"step": step, "loss": tot, "diverged": True})
@@ -130,6 +133,13 @@ def train(cfg: TrainConfig, device=None, verbose=True, splits=None):
             if verbose:
                 print(json.dumps(rec), flush=True)
     wall = time.time() - t0
+    n_fwd = max(1, done) * cfg.accum  # counters count layer applications per forward call (whole micro-batch)
+    exp_f, exp_g = layer_apps(mc)
+    if mc.arch == "loop" and mc.deep_sup == "depth":  # expectation over the random depth
+        hs = range(mc.h_min, mc.h_max + 1)
+        exp_f = sum(layer_apps(replace(mc, h_cycles=h, deep_sup=""))[0] for h in hs) / len(hs)
+    measured = {"layer_apps_fwd_per_ex": model.apps_fwd / n_fwd, "layer_apps_grad_per_ex": model.apps_grad / n_fwd,
+                "expected_layer_apps_fwd_per_ex": exp_f, "expected_layer_apps_grad_per_ex": exp_g}
     metrics = evaluate(ema.model, task, splits, limit=cfg.eval_limit)
     raw = evaluate(model, task, splits, limit=cfg.eval_limit)
     result = {
@@ -137,7 +147,7 @@ def train(cfg: TrainConfig, device=None, verbose=True, splits=None):
         "params": model.num_params(), "train_flops": flops, "train_flops_this_run": flops - start_flops,
         "inference_flops_per_sample": inference_flops(mc, S), "wall_sec": round(wall, 1),
         "physical_batch_size": cfg.batch, "effective_batch_size": cfg.batch * cfg.accum,
-        "steps_done": step + 1, "grad_norm_preclip_mean": sum(gnorms) / max(1, len(gnorms)),
+        "steps_done": done, "measured_compute": measured, "grad_norm_preclip_mean": sum(gnorms) / max(1, len(gnorms)),
         "metrics": metrics, "metrics_raw_weights": raw,
         "device": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
         "git_sha": git_sha(), "torch": torch.__version__,

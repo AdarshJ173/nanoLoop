@@ -11,6 +11,11 @@ average; the exact FLOPs actually spent are returned with the predictions.
     contraction  : per-example adaptive depth. Stop an example once ||zH_t - zH_{t-1}|| / ||zH_t|| < eps;
                    the FLOPs saved on converged examples are spent on unconverged ones (global budget
                    m*T steps per example on average, per-example cap 4*m*T).        [2606.18206-style]
+                   eps is a float (v0.2 default sweep: 0.05, 0.10) or "q<p>": the p-quantile of the batch's
+                   step sizes at the first step where every example can halt (calibrated per model; v0.1's
+                   fixed 0.01 sat below the trained models' residual floor, so nothing ever halted). The
+                   first change is from the learned init, not a convergence signal, so an example may halt only
+                   after T + 1 steps. `info` receives the share of examples that halted early.
     consistency  : m runs with relative latent noise u <- u + eta*|u|*e before each ACT step (run 0 is
                    clean); return the most frequent full prediction (ties -> highest mean halting q).
 """
@@ -39,8 +44,8 @@ def _resample_like(z):
 
 
 @torch.no_grad()
-def ttc_predict(model, x, method="blind", mult=1, eps=0.01, noise=0.02, seed=0):
-    """Returns (pred (N,S) long, mean inference FLOPs per example)."""
+def ttc_predict(model, x, method="blind", mult=1, eps=0.05, noise=0.02, seed=0, info=None):
+    """Returns (pred (N,S) long, mean inference FLOPs per example). `info` (dict) gets contraction stats."""
     model.eval()
     c = model.c
     T, (N, S) = c.act_steps, x.shape
@@ -83,18 +88,29 @@ def ttc_predict(model, x, method="blind", mult=1, eps=0.01, noise=0.02, seed=0):
         zH, zL = model.init_carry(N, S)
         steps_done = torch.zeros(N, dtype=torch.long, device=x.device)
         active = torch.ones(N, dtype=torch.bool, device=x.device)
+        halted = torch.zeros(N, dtype=torch.bool, device=x.device)
         change = torch.full((N,), float("inf"), device=x.device)
         budget, cap = N * T * mult, 4 * T * mult
+        min_steps = T + 1  # at 1x the budget runs out first, so nothing halts early
+        thr = None if isinstance(eps, str) else float(eps)
         while budget > 0 and active.any():
             idx = active.nonzero().squeeze(1)
             if idx.numel() > budget:  # spend the remainder on the least-converged examples
                 idx = idx[change[idx].argsort(descending=True)[:budget]]
             h2, l2 = model.act_step(xe[idx], zH[idx], zL[idx], grad=False)
-            change[idx] = ((h2 - zH[idx]).flatten(1).norm(dim=1) / (h2.flatten(1).norm(dim=1) + 1e-8))
+            change[idx] = ((h2 - zH[idx]).float().flatten(1).norm(dim=1) /
+                           (h2.float().flatten(1).norm(dim=1) + 1e-8))
             zH[idx], zL[idx] = h2, l2
             steps_done[idx] += 1
             budget -= idx.numel()
-            active &= ~((change < eps) | (steps_done >= cap))
+            if thr is None and bool((steps_done >= min_steps).all()):
+                thr = torch.quantile(change, float(eps[1:])).item()
+            conv = (change < thr) & (steps_done >= min_steps) if thr is not None else torch.zeros_like(active)
+            halted |= conv & active
+            active &= ~(conv | (steps_done >= cap))
+        if info is not None:
+            info.update(halt_frac=halted.float().mean().item(), mean_steps=steps_done.float().mean().item(),
+                        eps=thr)
         per_step = base / T
         return model.readout(zH)[0].argmax(-1), per_step * steps_done.float().mean().item()
     raise ValueError(method)
