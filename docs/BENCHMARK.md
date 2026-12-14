@@ -8,7 +8,7 @@ All data is generated deterministically from a fixed seed and cached under `$NAN
 |---|---|---|---|
 | `arithmetic` | RPN expression of 3–8 operands (digits 1–9, `+ − × ÷` with exact division), operators hidden as `?` → its value | 80% of operand multisets, values 0–101; `id` = held-out 20% of multisets, values 0–101 | `ood`: held-out multisets with values 102–201 |
 | `gol` | Game of Life grid (B3/S23, dead border) and step count k ≤ 4 → the grid after k steps | 85% of start patterns | `ood_h1/h2/h3/h10`: held-out patterns at k + 1, 2, 3, 10 |
-| `maze` | Perfect maze (randomized Kruskal) with start and goal → the shortest path | mazes of size 2–3 | `ood_n4`: size 4 |
+| `maze` | Perfect maze (randomized Kruskal) with start and goal → the shortest path | mazes of size 2–4 | `ood_n5`: size 5 |
 | `sudoku` | Puzzle → solution, graded by validity | `easy` tier (36–45 clues) | `ood_hard`, `ood_extreme` |
 
 Known quirk: on Game of Life many random grids die out or freeze within a few steps, so a longer horizon is not always harder; accuracy at `ood_h10` can exceed `ood_h1`. Results are reported per split for that reason.
