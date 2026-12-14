@@ -1,0 +1,239 @@
+{
+ "name": "maze-dense_flop-s1",
+ "task": "maze",
+ "seed": 1,
+ "arch": "dense",
+ "update": "stabilized",
+ "params": 50359809,
+ "train_flops": 1.58518462119936e+16,
+ "train_flops_this_run": 1.58518462119936e+16,
+ "inference_flops_per_sample": 12900265472,
+ "wall_sec": 342.4,
+ "physical_batch_size": 256,
+ "effective_batch_size": 512,
+ "steps_done": 800,
+ "grad_norm_preclip_mean": 0.4645616575074382,
+ "metrics": {
+  "id": 99.80000257492065,
+  "ood_n5": 22.24999964237213
+ },
+ "metrics_raw_weights": {
+  "id": 99.84999895095825,
+  "ood_n5": 21.99999988079071
+ },
+ "device": "NVIDIA GeForce RTX 4090",
+ "git_sha": "unknown",
+ "torch": "2.8.0+cu128",
+ "model_config": {
+  "vocab_size": 6,
+  "seq_len": 121,
+  "d_model": 256,
+  "n_heads": 4,
+  "n_layers": 48,
+  "ffn_mult": 4.0,
+  "arch": "dense",
+  "update": "stabilized",
+  "h_cycles": 4,
+  "l_cycles": 2,
+  "k_h": 2,
+  "k_l": 2,
+  "act_steps": 1,
+  "tau": 0.7,
+  "dropout_core": 0.01,
+  "dropout_state": 0.0,
+  "state_noise": 0.0,
+  "halt_weight": 0.5,
+  "norm": "pre"
+ },
+ "train_config": {
+  "name": "maze-dense_flop-s1",
+  "task": "maze",
+  "task_kwargs": {
+   "n_min": 2,
+   "n_train_max": 4,
+   "n_max": 5
+  },
+  "n_train": 100000,
+  "n_eval": 2000,
+  "model": {
+   "d_model": 256,
+   "n_heads": 4,
+   "n_layers": 48,
+   "ffn_mult": 4.0,
+   "h_cycles": 4,
+   "l_cycles": 2,
+   "k_h": 2,
+   "k_l": 2,
+   "act_steps": 1,
+   "tau": 0.7,
+   "arch": "dense",
+   "dropout_core": 0.01,
+   "norm": "pre"
+  },
+  "steps": 800,
+  "batch": 256,
+  "accum": 2,
+  "optimizer": "adam_atan2",
+  "lr": 0.0005,
+  "beta2": 0.995,
+  "weight_decay": 0.1,
+  "warmup": 80,
+  "min_lr_ratio": 0.01,
+  "schedule": "cosine",
+  "clip": 1.0,
+  "ema": 0.999,
+  "seed": 1,
+  "compile": true,
+  "eval_every": 0,
+  "eval_limit": 2000,
+  "flop_budget": 0.0,
+  "init_from": "",
+  "distill": {},
+  "out_dir": "/workspace/runs",
+  "log_every": 50
+ },
+ "log": [
+  {
+   "step": 0,
+   "loss": 1.9571,
+   "lr": 6.25e-06,
+   "grad_norm_preclip": 21.3045,
+   "train_flops": 19814807764992.0,
+   "wall_sec": 0.5
+  },
+  {
+   "step": 50,
+   "loss": 0.20164,
+   "lr": 0.00031875,
+   "grad_norm_preclip": 0.188,
+   "train_flops": 1010555196014592.0,
+   "wall_sec": 21.8
+  },
+  {
+   "step": 100,
+   "loss": 0.18833,
+   "lr": 0.000499058187777707,
+   "grad_norm_preclip": 0.0969,
+   "train_flops": 2001295584264192.0,
+   "wall_sec": 43.3
+  },
+  {
+   "step": 150,
+   "loss": 0.30791,
+   "lr": 0.0004885449453101862,
+   "grad_norm_preclip": 0.4039,
+   "train_flops": 2992035972513792.0,
+   "wall_sec": 64.6
+  },
+  {
+   "step": 200,
+   "loss": 0.26259,
+   "lr": 0.0004668412874366486,
+   "grad_norm_preclip": 0.609,
+   "train_flops": 3982776360763392.0,
+   "wall_sec": 86.0
+  },
+  {
+   "step": 250,
+   "loss": 0.28934,
+   "lr": 0.00043497614086050566,
+   "grad_norm_preclip": 0.6937,
+   "train_flops": 4973516749012992.0,
+   "wall_sec": 107.3
+  },
+  {
+   "step": 300,
+   "loss": 0.14364,
+   "lr": 0.0003944601679968839,
+   "grad_norm_preclip": 0.4711,
+   "train_flops": 5964257137262592.0,
+   "wall_sec": 128.8
+  },
+  {
+   "step": 350,
+   "loss": 0.11129,
+   "lr": 0.00034721414951035975,
+   "grad_norm_preclip": 0.7718,
+   "train_flops": 6954997525512192.0,
+   "wall_sec": 150.1
+  },
+  {
+   "step": 400,
+   "loss": 0.08238,
+   "lr": 0.0002954779239725653,
+   "grad_norm_preclip": 0.9494,
+   "train_flops": 7945737913761792.0,
+   "wall_sec": 171.6
+  },
+  {
+   "step": 450,
+   "loss": 0.04785,
+   "lr": 0.00024170420162707937,
+   "grad_norm_preclip": 0.544,
+   "train_flops": 8936478302011392.0,
+   "wall_sec": 193.0
+  },
+  {
+   "step": 500,
+   "loss": 0.00851,
+   "lr": 0.00018844228633712608,
+   "grad_norm_preclip": 0.283,
+   "train_flops": 9927218690260992.0,
+   "wall_sec": 214.5
+  },
+  {
+   "step": 550,
+   "loss": 0.00922,
+   "lr": 0.00013821721822432917,
+   "grad_norm_preclip": 0.1729,
+   "train_flops": 1.0917959078510592e+16,
+   "wall_sec": 236.1
+  },
+  {
+   "step": 600,
+   "loss": 0.005,
+   "lr": 9.341006660258151e-05,
+   "grad_norm_preclip": 0.1453,
+   "train_flops": 1.1908699466760192e+16,
+   "wall_sec": 257.4
+  },
+  {
+   "step": 650,
+   "loss": 0.00067,
+   "lr": 5.6145048277919326e-05,
+   "grad_norm_preclip": 0.0103,
+   "train_flops": 1.2899439855009792e+16,
+   "wall_sec": 278.7
+  },
+  {
+   "step": 700,
+   "loss": 0.00736,
+   "lr": 2.818882270842914e-05,
+   "grad_norm_preclip": 0.136,
+   "train_flops": 1.3890180243259392e+16,
+   "wall_sec": 300.1
+  },
+  {
+   "step": 750,
+   "loss": 0.00045,
+   "lr": 1.0866738237816493e-05,
+   "grad_norm_preclip": 0.0196,
+   "train_flops": 1.4880920631508992e+16,
+   "wall_sec": 321.5
+  },
+  {
+   "step": 799,
+   "loss": 0.00113,
+   "lr": 5.002356021618215e-06,
+   "grad_norm_preclip": 0.031,
+   "train_flops": 1.58518462119936e+16,
+   "wall_sec": 342.4
+  }
+ ],
+ "kind": "train",
+ "tags": {
+  "experiment": "core",
+  "variant": "dense_flop",
+  "task": "maze"
+ }
+}

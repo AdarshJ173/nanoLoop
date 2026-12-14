@@ -1,0 +1,206 @@
+{
+ "name": "gol-h2-extra-s0",
+ "task": "gol",
+ "seed": 0,
+ "arch": "loop",
+ "update": "stabilized",
+ "params": 4204803,
+ "train_flops": 9832989091430400.0,
+ "train_flops_this_run": 4214138182041600.0,
+ "inference_flops_per_sample": 6858728960,
+ "wall_sec": 92.1,
+ "physical_batch_size": 512,
+ "effective_batch_size": 512,
+ "steps_done": 601,
+ "grad_norm_preclip_mean": 0.9938558717568715,
+ "metrics": {
+  "id": 55.299997329711914,
+  "ood_h1": 4.800000041723251,
+  "ood_h2": 3.700000047683716,
+  "ood_h3": 5.849999934434891,
+  "ood_h10": 21.34999930858612
+ },
+ "metrics_raw_weights": {
+  "id": 55.299997329711914,
+  "ood_h1": 5.249999836087227,
+  "ood_h2": 5.050000175833702,
+  "ood_h3": 6.499999761581421,
+  "ood_h10": 19.699999690055847
+ },
+ "device": "NVIDIA GeForce RTX 4090",
+ "git_sha": "unknown",
+ "torch": "2.8.0+cu128",
+ "model_config": {
+  "vocab_size": 13,
+  "seq_len": 66,
+  "d_model": 256,
+  "n_heads": 4,
+  "n_layers": 4,
+  "ffn_mult": 4.0,
+  "arch": "loop",
+  "update": "stabilized",
+  "h_cycles": 4,
+  "l_cycles": 2,
+  "k_h": 2,
+  "k_l": 2,
+  "act_steps": 1,
+  "tau": 0.7,
+  "dropout_core": 0.1,
+  "dropout_state": 0.0,
+  "state_noise": 0.005,
+  "halt_weight": 0.5,
+  "norm": "post"
+ },
+ "train_config": {
+  "name": "gol-h2-extra-s0",
+  "task": "gol",
+  "task_kwargs": {
+   "grid_max": 8,
+   "k_max": 4
+  },
+  "n_train": 100000,
+  "n_eval": 2000,
+  "model": {
+   "d_model": 256,
+   "n_heads": 4,
+   "n_layers": 4,
+   "ffn_mult": 4.0,
+   "h_cycles": 4,
+   "l_cycles": 2,
+   "k_h": 2,
+   "k_l": 2,
+   "act_steps": 1,
+   "tau": 0.7,
+   "arch": "loop",
+   "update": "stabilized",
+   "dropout_core": 0.1,
+   "dropout_state": 0.0,
+   "state_noise": 0.005
+  },
+  "steps": 3000,
+  "batch": 512,
+  "accum": 1,
+  "optimizer": "adam_atan2",
+  "lr": 0.00015,
+  "beta2": 0.95,
+  "weight_decay": 0.1,
+  "warmup": 0,
+  "min_lr_ratio": 0.1,
+  "schedule": "constant",
+  "clip": 1.0,
+  "ema": 0.999,
+  "seed": 0,
+  "compile": true,
+  "eval_every": 0,
+  "eval_limit": 2000,
+  "flop_budget": 9832921536921600.0,
+  "init_from": "/workspace/runs/gol-loop_stab-s0.pt",
+  "distill": {},
+  "out_dir": "/workspace/runs",
+  "log_every": 50
+ },
+ "log": [
+  {
+   "step": 0,
+   "loss": 0.39739,
+   "lr": 0.00015,
+   "grad_norm_preclip": 0.547,
+   "train_flops": 5625874473025536.0,
+   "wall_sec": 0.2
+  },
+  {
+   "step": 50,
+   "loss": 0.40893,
+   "lr": 0.00015,
+   "grad_norm_preclip": 0.7131,
+   "train_flops": 5977052654862336.0,
+   "wall_sec": 7.9
+  },
+  {
+   "step": 100,
+   "loss": 0.3976,
+   "lr": 0.00015,
+   "grad_norm_preclip": 1.0074,
+   "train_flops": 6328230836699136.0,
+   "wall_sec": 15.5
+  },
+  {
+   "step": 150,
+   "loss": 0.38075,
+   "lr": 0.00015,
+   "grad_norm_preclip": 0.7827,
+   "train_flops": 6679409018535936.0,
+   "wall_sec": 23.1
+  },
+  {
+   "step": 200,
+   "loss": 0.37463,
+   "lr": 0.00015,
+   "grad_norm_preclip": 0.7721,
+   "train_flops": 7030587200372736.0,
+   "wall_sec": 30.8
+  },
+  {
+   "step": 250,
+   "loss": 0.39174,
+   "lr": 0.00015,
+   "grad_norm_preclip": 0.8296,
+   "train_flops": 7381765382209536.0,
+   "wall_sec": 38.4
+  },
+  {
+   "step": 300,
+   "loss": 0.36876,
+   "lr": 0.00015,
+   "grad_norm_preclip": 1.1962,
+   "train_flops": 7732943564046336.0,
+   "wall_sec": 46.1
+  },
+  {
+   "step": 350,
+   "loss": 0.38363,
+   "lr": 0.00015,
+   "grad_norm_preclip": 1.2724,
+   "train_flops": 8084121745883136.0,
+   "wall_sec": 53.7
+  },
+  {
+   "step": 400,
+   "loss": 0.35888,
+   "lr": 0.00015,
+   "grad_norm_preclip": 0.815,
+   "train_flops": 8435299927719936.0,
+   "wall_sec": 61.4
+  },
+  {
+   "step": 450,
+   "loss": 0.35317,
+   "lr": 0.00015,
+   "grad_norm_preclip": 1.0981,
+   "train_flops": 8786478109556736.0,
+   "wall_sec": 69.1
+  },
+  {
+   "step": 500,
+   "loss": 0.37565,
+   "lr": 0.00015,
+   "grad_norm_preclip": 1.0321,
+   "train_flops": 9137656291393536.0,
+   "wall_sec": 76.8
+  },
+  {
+   "step": 550,
+   "loss": 0.3338,
+   "lr": 0.00015,
+   "grad_norm_preclip": 0.7589,
+   "train_flops": 9488834473230336.0,
+   "wall_sec": 84.5
+  }
+ ],
+ "kind": "train",
+ "tags": {
+  "experiment": "h2",
+  "arm": "extra",
+  "task": "gol"
+ }
+}
