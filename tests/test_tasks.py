@@ -73,3 +73,29 @@ def test_maze_ood_is_larger():
     s = t.splits(3000, 300)
     extent = lambda sp: int((sp.x != 0).any(dim=0).sum())
     assert extent(s["ood_n5"]) > extent(s["train"])
+
+
+def _grid_spanning_trees(n):
+    """Kirchhoff's matrix-tree theorem on the n x n grid graph (the maze carver samples these)."""
+    import numpy as np
+    k = n * n
+    lap = np.zeros((k, k))
+    for r in range(n):
+        for c in range(n):
+            i = r * n + c
+            for dr, dc in ((0, 1), (1, 0)):
+                rr, cc = r + dr, c + dc
+                if rr < n and cc < n:
+                    j = rr * n + cc
+                    lap[i, i] += 1; lap[j, j] += 1; lap[i, j] -= 1; lap[j, i] -= 1
+    return round(float(np.linalg.det(lap[1:, 1:])))
+
+
+def test_maze_preset_has_enough_unique_puzzles():
+    """The generator dedups puzzles, so the preset's n_train must fit the pool or it never ends."""
+    from nanoloop import presets
+    tkw, hp, *_ = presets.TASKS["maze"]
+    pool = sum(_grid_spanning_trees(n) * (n * n) * (n * n - 1)
+               for n in range(tkw["n_min"], tkw["n_train_max"] + 1))
+    assert _grid_spanning_trees(3) == 192
+    assert pool * 0.9 > 2 * hp["n_train"]

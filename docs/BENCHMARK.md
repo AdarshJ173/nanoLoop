@@ -8,7 +8,7 @@ All data is generated deterministically from a fixed seed and cached under `$NAN
 |---|---|---|---|
 | `arithmetic` | RPN expression of 3–8 operands (digits 1–9, `+ − × ÷` with exact division), operators hidden as `?` → its value | 80% of operand multisets, values 0–101; `id` = held-out 20% of multisets, values 0–101 | `ood`: held-out multisets with values 102–201 |
 | `gol` | Game of Life grid (B3/S23, dead border) and step count k ≤ 4 → the grid after k steps | 85% of start patterns | `ood_h1/h2/h3/h10`: held-out patterns at k + 1, 2, 3, 10 |
-| `maze` | Perfect maze (randomized Kruskal) with start and goal → the shortest path | mazes of size 2–3 | `ood_n4`: size 4 |
+| `maze` | Perfect maze (randomized Kruskal) with start and goal → the shortest path | mazes of size 2–4 | `ood_n5`: size 5 |
 | `sudoku` | Puzzle → solution, graded by validity | `easy` tier (36–45 clues) | `ood_hard`, `ood_extreme` |
 
 Known quirk: on Game of Life many random grids die out or freeze within a few steps, so a longer horizon is not always harder; accuracy at `ood_h10` can exceed `ood_h1`. Results are reported per split for that reason.
@@ -18,7 +18,7 @@ Known quirk: on Game of Life many random grids die out or freeze within a few st
 | Label | What it is |
 |---|---|
 | Dense-ParamMatched | The same 4-layer block applied once: same parameters, about 1/48 of the loop's forward FLOPs |
-| Dense-FLOPMatched | A dense stack of the same width, deep enough (48 layers for the defaults) to match the loop's forward FLOPs per example |
+| Dense-FLOPMatched | A dense stack of the same width, deep enough (48 layers for the defaults) to match the loop's forward FLOPs per example. It uses pre-norm layers plus a final RMSNorm, because the recipe's post-norm layer stayed at chance loss at 48 layers on arithmetic (that run is kept in `leaderboard/ablations/`). On the GPU it trains with half the physical batch and 2-step gradient accumulation, so the effective batch matches the other rows |
 | Loop-Naive | The loop with `update = naive`: same block, schedule, horizon and optimizer, no bounded update, gate, dropout or noise |
 | Loop-Stabilized | The full 2609.39967 recipe |
 

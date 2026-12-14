@@ -1,4 +1,5 @@
 """Regenerate RESULTS.md, the README results block and docs/figures/*.png from leaderboard/results/*.json."""
+import glob
 import os
 import re
 import statistics as st
@@ -9,7 +10,7 @@ from .report import ROOT, fmt_flops, load_results, ms, verdict
 
 FIG = os.path.join(ROOT, "docs", "figures")
 H1_THRESHOLD, H2_THRESHOLD = 3.0, 2.5
-PRIMARY = {"arithmetic": ["ood"], "gol": ["ood_h1", "ood_h2", "ood_h3", "ood_h10"], "maze": ["ood_n4"],
+PRIMARY = {"arithmetic": ["ood"], "gol": ["ood_h1", "ood_h2", "ood_h3", "ood_h10"], "maze": ["ood_n5"],
            "sudoku": ["ood_hard"]}
 
 
@@ -148,7 +149,9 @@ def h1_section(plots=True):
                         v = verdict(dl, H1_THRESHOLD)
                         cell += f" (Δ {ms(dl)}{', **' + v + '**' if v in ('WIN', 'LOSS') else ''})"
                         if m > 1 and split in PRIMARY.get(task, []):
-                            verdicts.append((task, split, meth, m, dl, v))
+                            b1 = d[(split, "blind", 1)] if 1 in mults else {}
+                            d1 = [acc[s] - b1[s] for s in sorted(set(acc) & set(b1))]
+                            verdicts.append((task, split, meth, m, dl, v, d1))
                     fr = flops[(task, split, meth, m)]
                     if meth == "contraction" and fr:
                         cell += f" [{st.mean(fr):.2f}×]"
@@ -213,6 +216,19 @@ def h2_section():
     return "\n".join(out) or "_not run yet_", verdicts
 
 
+def ablation_section():
+    """Runs kept out of the main tables on purpose (failed designs we replaced), from leaderboard/ablations/."""
+    import glob
+    import json
+    out = []
+    for p in sorted(glob.glob(os.path.join(ROOT, "leaderboard", "ablations", "*.json"))):
+        r = json.load(open(p))
+        note = r.get("note", "")
+        m = ", ".join(f"{k} {v:.1f}" for k, v in r.get("metrics", {}).items())
+        out.append(f"- `{os.path.basename(p)}` ({r.get('params', 0) / 1e6:.1f}M params): {m}. {note}".rstrip())
+    return "\n".join(out) or "_none_"
+
+
 def gpu_accounting():
     rows = load_results("train")
     secs = sum(r["wall_sec"] for r in rows if r.get("device", "cpu") != "cpu")
@@ -223,16 +239,32 @@ def main():
     core, headline = core_tables()
     h1, v1 = h1_section()
     h2, v2 = h2_section()
-    h1_lines = "\n".join(f"- {t} / {s} / {m} at {x}×: Δ {ms(dl)} → **{v}**" for t, s, m, x, dl, v in v1) or "- not run"
+    h1_lines = "\n".join(f"- {t} / {s} / {m} at {x}×: Δ {ms(dl)} → **{v}**" for t, s, m, x, dl, v, _ in v1) or "- not run"
+    wins1 = [w for w in v1 if w[5] == "WIN"]
+    h1_vs1 = "\n".join(
+        f"- {t} / {s} / {m} at {x}×: Δ vs. the 1× model {ms(d1)} → **{verdict(d1, H1_THRESHOLD)}**"
+        for t, s, m, x, dl, v, d1 in wins1)
+    if wins1:
+        h1_vs1 = (f"{len(wins1)} of {len(v1)} comparisons pass the rule. Blind looping loses accuracy past 1×, so the "
+                  "same strategies are also compared with simply stopping at 1× (no extra compute):\n" + h1_vs1)
     h2_lines = "\n".join(f"- {t} / {s}: Δ {ms(dl)} → **{v}**" for t, s, dl, v in v2) or "- not run"
-    h1_win = any(v == "WIN" for *_, v in v1)
+    h1_win = any(w[5] == "WIN" for w in v1)
     h2_win = any(v == "WIN" for *_, v in v2)
     hl = headline_table(headline)
-    h1_txt = ("not run yet" if not v1 else "SUPPORTED (at least one strategy beats blind looping under the win rule; "
-              "note the number of comparisons above)" if h1_win else "NOT SUPPORTED — no strategy beats blind extra looping under the win rule")
+    beats_1x = any(verdict(w[6], H1_THRESHOLD) == "WIN" for w in wins1)
+    h1_txt = ("not run yet" if not v1 else
+              "NOT SUPPORTED — no strategy beats blind extra looping under the win rule" if not h1_win else
+              f"SUPPORTED against blind looping ({len(wins1)} of {len(v1)} comparisons pass), and a strategy also "
+              "beats stopping at 1×" if beats_1x else
+              f"SUPPORTED only against blind looping ({len(wins1)} of {len(v1)} comparisons pass, with no correction "
+              "for multiple comparisons). No strategy beats simply stopping at 1× under the same rule, so the gain "
+              "comes from avoiding the damage that blind extra looping does, not from finding better answers")
     h2_txt = ("not run yet" if not v2 else "SUPPORTED" if h2_win
               else "NOT SUPPORTED — spending the same FLOPs on standard training ties or beats self-distillation")
-    h1_short = "not run yet" if not v1 else ("supported" if h1_win else "not supported")
+    figs = "\n".join(f"![TTC {os.path.basename(f)[4:-4]}](docs/figures/{os.path.basename(f)})"
+                     for f in sorted(glob.glob(os.path.join(FIG, "ttc_*.png")))) if v1 else ""
+    h1_short = "not run yet" if not v1 else ("not supported" if not h1_win else
+                                             "supported" if beats_1x else "supported vs. blind looping only")
     h2_short = "not run yet" if not v2 else ("supported" if h2_win else "not supported")
     body = f"""# nanoLoop results
 
@@ -267,9 +299,11 @@ Training compute on GPU summed over all logged runs: {gpu_accounting() / 3600:.2
 Pre-registered comparisons on the primary OOD splits (budgets 2×, 4×, 8×; threshold +{H1_THRESHOLD}):
 {h1_lines}
 
+{h1_vs1 if v1 else ""}
+
 **H1 verdict: {h1_txt}.**
 
-{"![TTC](docs/figures/ttc_arithmetic.png)" if v1 else ""}
+{figs}
 
 ## 7. Hypothesis 2 — deep-to-shallow latent self-distillation kill test
 {h2}
@@ -279,7 +313,10 @@ OOD verdicts (threshold +{H2_THRESHOLD}):
 
 **H2 verdict: {h2_txt}.**
 
-## 8. Reproduce
+## 8. Replaced designs (negative results kept for the record)
+{ablation_section()}
+
+## 9. Reproduce
 ```bash
 pip install -e .
 python experiments/run_speedrun.py --phase 1   # core table + ablations (RTX 4090, bf16, torch.compile)

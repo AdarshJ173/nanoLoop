@@ -40,6 +40,7 @@ class ModelConfig:
     dropout_state: float = 0.0   # dropout on z_H / z_L (mask shared across positions)
     state_noise: float = 0.0     # eta: u <- u + eta*|u|*eps at the start of each training ACT step
     halt_weight: float = 0.5     # weight of the halting-head BCE loss
+    norm: str = "post"           # "post" (recipe) | "pre" (+ final norm; used for the deep dense baseline)
 
     def to_dict(self):
         return asdict(self)
@@ -72,7 +73,7 @@ def drop(t, m):
 
 
 class Layer(nn.Module):
-    """Post-norm Transformer layer: bidirectional SDPA attention with RoPE + SwiGLU MLP."""
+    """Post-norm (or pre-norm) Transformer layer: bidirectional SDPA attention with RoPE + SwiGLU MLP."""
 
     def __init__(self, c: ModelConfig):
         super().__init__()
@@ -80,19 +81,21 @@ class Layer(nn.Module):
         self.hid = int(c.ffn_mult * d)
         self.qkv, self.proj = nn.Linear(d, 3 * d, bias=False), nn.Linear(d, d, bias=False)
         self.w12, self.w3 = nn.Linear(d, 2 * self.hid, bias=False), nn.Linear(self.hid, d, bias=False)
-        self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
+        self.n1, self.n2, self.pre = RMSNorm(d), RMSNorm(d), c.norm == "pre"
 
     def forward(self, h, rope, m=None):
         m = m or {}
         B, S, D = h.shape
-        qkv = drop(self.qkv(h), m.get("qkv")).view(B, S, 3, self.nh, D // self.nh).transpose(1, 3)
+        qkv = drop(self.qkv(self.n1(h) if self.pre else h), m.get("qkv")).view(B, S, 3, self.nh, D // self.nh).transpose(1, 3)
         q, k, v = qkv.unbind(2)
         q, k = apply_rope(q, *rope), apply_rope(k, *rope)
         a = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(B, S, D)
-        h = self.n1(h + drop(self.proj(a), m.get("attn")))
-        u, g = self.w12(h).chunk(2, dim=-1)
+        h = h + drop(self.proj(a), m.get("attn"))
+        h = h if self.pre else self.n1(h)
+        u, g = self.w12(self.n2(h) if self.pre else h).chunk(2, dim=-1)
         f = self.w3(drop(F.silu(g) * u, m.get("ffn_mid")))
-        return self.n2(h + drop(f, m.get("ffn")))
+        h = h + drop(f, m.get("ffn"))
+        return h if self.pre else self.n2(h)
 
 
 class NanoLoop(nn.Module):
@@ -104,6 +107,7 @@ class NanoLoop(nn.Module):
         self.embed = nn.Embedding(c.vocab_size, d)
         self.layers = nn.ModuleList(Layer(c) for _ in range(c.n_layers))
         self.head = nn.Linear(d, c.vocab_size, bias=False)
+        self.norm_f = RMSNorm(d) if c.norm == "pre" else None
         self.q_head = nn.Linear(d, 1)  # halting / confidence head: P(answer is fully correct)
         cos, sin = rope_cache(c.seq_len, d // c.n_heads)
         self.register_buffer("cos", cos, persistent=False)
@@ -126,6 +130,7 @@ class NanoLoop(nn.Module):
         rope = (self.cos[: h.shape[1]], self.sin[: h.shape[1]])
         for i, layer in enumerate(self.layers):
             h = layer(h, rope, None if self.masks is None else self.masks["layers"][i])
+        h = h if self.norm_f is None else self.norm_f(h)
         self.apps_fwd += len(self.layers)
         self.apps_grad += len(self.layers) if torch.is_grad_enabled() else 0
         return h

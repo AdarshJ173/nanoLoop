@@ -1,0 +1,346 @@
+{
+ "name": "arithmetic-dense_flop-s0",
+ "task": "arithmetic",
+ "seed": 0,
+ "arch": "dense",
+ "update": "stabilized",
+ "params": 50365185,
+ "train_flops": 9368530845696000.0,
+ "train_flops_this_run": 9368530845696000.0,
+ "inference_flops_per_sample": 2033101312,
+ "wall_sec": 293.1,
+ "physical_batch_size": 512,
+ "effective_batch_size": 1024,
+ "steps_done": 1500,
+ "grad_norm_preclip_mean": 1.0809134965042273,
+ "metrics": {
+  "id": 5.249999836087227,
+  "ood": 0.0
+ },
+ "metrics_raw_weights": {
+  "id": 5.249999836087227,
+  "ood": 0.0
+ },
+ "device": "NVIDIA GeForce RTX 4090",
+ "git_sha": "unknown",
+ "torch": "2.8.0+cu128",
+ "model_config": {
+  "vocab_size": 17,
+  "seq_len": 20,
+  "d_model": 256,
+  "n_heads": 4,
+  "n_layers": 48,
+  "ffn_mult": 4.0,
+  "arch": "dense",
+  "update": "stabilized",
+  "h_cycles": 4,
+  "l_cycles": 2,
+  "k_h": 2,
+  "k_l": 2,
+  "act_steps": 1,
+  "tau": 0.7,
+  "dropout_core": 0.025,
+  "dropout_state": 0.0,
+  "state_noise": 0.0,
+  "halt_weight": 0.5
+ },
+ "train_config": {
+  "name": "arithmetic-dense_flop-s0",
+  "task": "arithmetic",
+  "task_kwargs": {},
+  "n_train": 200000,
+  "n_eval": 2000,
+  "model": {
+   "d_model": 256,
+   "n_heads": 4,
+   "n_layers": 48,
+   "ffn_mult": 4.0,
+   "h_cycles": 4,
+   "l_cycles": 2,
+   "k_h": 2,
+   "k_l": 2,
+   "act_steps": 1,
+   "tau": 0.7,
+   "arch": "dense",
+   "dropout_core": 0.025
+  },
+  "steps": 1500,
+  "batch": 512,
+  "accum": 2,
+  "optimizer": "adam_atan2",
+  "lr": 0.0005,
+  "beta2": 0.95,
+  "weight_decay": 1.0,
+  "warmup": 150,
+  "min_lr_ratio": 0.01,
+  "schedule": "cosine",
+  "clip": 1.0,
+  "ema": 0.999,
+  "seed": 0,
+  "compile": true,
+  "eval_every": 0,
+  "eval_limit": 2000,
+  "flop_budget": 0.0,
+  "init_from": "",
+  "distill": {},
+  "out_dir": "/workspace/runs",
+  "log_every": 50
+ },
+ "log": [
+  {
+   "step": 0,
+   "loss": 3.4929,
+   "lr": 3.3333333333333333e-06,
+   "grad_norm_preclip": 28.7989,
+   "train_flops": 6245687230464.0,
+   "wall_sec": 0.8
+  },
+  {
+   "step": 50,
+   "loss": 1.36141,
+   "lr": 0.00017,
+   "grad_norm_preclip": 1.2125,
+   "train_flops": 318530048753664.0,
+   "wall_sec": 9.7
+  },
+  {
+   "step": 100,
+   "loss": 1.35991,
+   "lr": 0.0003366666666666667,
+   "grad_norm_preclip": 0.7415,
+   "train_flops": 630814410276864.0,
+   "wall_sec": 18.8
+  },
+  {
+   "step": 150,
+   "loss": 1.35219,
+   "lr": 0.0005,
+   "grad_norm_preclip": 0.6906,
+   "train_flops": 943098771800064.0,
+   "wall_sec": 28.1
+  },
+  {
+   "step": 200,
+   "loss": 1.38103,
+   "lr": 0.0004983264935411309,
+   "grad_norm_preclip": 0.5693,
+   "train_flops": 1255383133323264.0,
+   "wall_sec": 37.1
+  },
+  {
+   "step": 250,
+   "loss": 1.34844,
+   "lr": 0.0004933286054685064,
+   "grad_norm_preclip": 0.4404,
+   "train_flops": 1567667494846464.0,
+   "wall_sec": 46.1
+  },
+  {
+   "step": 300,
+   "loss": 1.35451,
+   "lr": 0.00048507392364451236,
+   "grad_norm_preclip": 0.5567,
+   "train_flops": 1879951856369664.0,
+   "wall_sec": 55.0
+  },
+  {
+   "step": 350,
+   "loss": 1.36279,
+   "lr": 0.00047367407848004456,
+   "grad_norm_preclip": 0.2209,
+   "train_flops": 2192236217892864.0,
+   "wall_sec": 64.6
+  },
+  {
+   "step": 400,
+   "loss": 1.37652,
+   "lr": 0.0004592832333247018,
+   "grad_norm_preclip": 0.3364,
+   "train_flops": 2504520579416064.0,
+   "wall_sec": 74.6
+  },
+  {
+   "step": 450,
+   "loss": 1.36743,
+   "lr": 0.00044209599967194704,
+   "grad_norm_preclip": 0.6258,
+   "train_flops": 2816804940939264.0,
+   "wall_sec": 84.7
+  },
+  {
+   "step": 500,
+   "loss": 1.37098,
+   "lr": 0.0004223448053725116,
+   "grad_norm_preclip": 0.4317,
+   "train_flops": 3129089302462464.0,
+   "wall_sec": 94.7
+  },
+  {
+   "step": 550,
+   "loss": 1.37425,
+   "lr": 0.00040029675144643954,
+   "grad_norm_preclip": 0.3877,
+   "train_flops": 3441373663985664.0,
+   "wall_sec": 104.7
+  },
+  {
+   "step": 600,
+   "loss": 1.35889,
+   "lr": 0.00037624999999999996,
+   "grad_norm_preclip": 0.3106,
+   "train_flops": 3753658025508864.0,
+   "wall_sec": 114.6
+  },
+  {
+   "step": 650,
+   "loss": 1.35846,
+   "lr": 0.00035052974209469134,
+   "grad_norm_preclip": 0.3488,
+   "train_flops": 4065942387032064.0,
+   "wall_sec": 124.4
+  },
+  {
+   "step": 700,
+   "loss": 1.36755,
+   "lr": 0.0003234838000959949,
+   "grad_norm_preclip": 0.3411,
+   "train_flops": 4378226748555264.0,
+   "wall_sec": 134.4
+  },
+  {
+   "step": 750,
+   "loss": 1.37337,
+   "lr": 0.0002954779239725653,
+   "grad_norm_preclip": 0.2935,
+   "train_flops": 4690511110078464.0,
+   "wall_sec": 144.3
+  },
+  {
+   "step": 800,
+   "loss": 1.35703,
+   "lr": 0.0002668908451553428,
+   "grad_norm_preclip": 0.3513,
+   "train_flops": 5002795471601664.0,
+   "wall_sec": 154.2
+  },
+  {
+   "step": 850,
+   "loss": 1.36805,
+   "lr": 0.00023810915484465724,
+   "grad_norm_preclip": 0.1633,
+   "train_flops": 5315079833124864.0,
+   "wall_sec": 163.3
+  },
+  {
+   "step": 900,
+   "loss": 1.36022,
+   "lr": 0.00020952207602743475,
+   "grad_norm_preclip": 0.3259,
+   "train_flops": 5627364194648064.0,
+   "wall_sec": 173.4
+  },
+  {
+   "step": 950,
+   "loss": 1.36326,
+   "lr": 0.00018151619990400522,
+   "grad_norm_preclip": 0.1791,
+   "train_flops": 5939648556171264.0,
+   "wall_sec": 183.4
+  },
+  {
+   "step": 1000,
+   "loss": 1.37743,
+   "lr": 0.00015447025790530868,
+   "grad_norm_preclip": 0.216,
+   "train_flops": 6251932917694464.0,
+   "wall_sec": 193.5
+  },
+  {
+   "step": 1050,
+   "loss": 1.37317,
+   "lr": 0.00012875000000000007,
+   "grad_norm_preclip": 0.2239,
+   "train_flops": 6564217279217664.0,
+   "wall_sec": 204.7
+  },
+  {
+   "step": 1100,
+   "loss": 1.37657,
+   "lr": 0.00010470324855356048,
+   "grad_norm_preclip": 0.176,
+   "train_flops": 6876501640740864.0,
+   "wall_sec": 214.1
+  },
+  {
+   "step": 1150,
+   "loss": 1.3654,
+   "lr": 8.265519462748847e-05,
+   "grad_norm_preclip": 0.2801,
+   "train_flops": 7188786002264064.0,
+   "wall_sec": 223.0
+  },
+  {
+   "step": 1200,
+   "loss": 1.35573,
+   "lr": 6.290400032805298e-05,
+   "grad_norm_preclip": 0.1338,
+   "train_flops": 7501070363787264.0,
+   "wall_sec": 232.1
+  },
+  {
+   "step": 1250,
+   "loss": 1.36155,
+   "lr": 4.5716766675298274e-05,
+   "grad_norm_preclip": 0.238,
+   "train_flops": 7813354725310464.0,
+   "wall_sec": 242.5
+  },
+  {
+   "step": 1300,
+   "loss": 1.37513,
+   "lr": 3.1325921519955486e-05,
+   "grad_norm_preclip": 0.1435,
+   "train_flops": 8125639086833664.0,
+   "wall_sec": 253.2
+  },
+  {
+   "step": 1350,
+   "loss": 1.34576,
+   "lr": 1.9926076355487693e-05,
+   "grad_norm_preclip": 0.1569,
+   "train_flops": 8437923448356864.0,
+   "wall_sec": 263.1
+  },
+  {
+   "step": 1400,
+   "loss": 1.36735,
+   "lr": 1.1671394531493608e-05,
+   "grad_norm_preclip": 0.2098,
+   "train_flops": 8750207809880064.0,
+   "wall_sec": 273.1
+  },
+  {
+   "step": 1450,
+   "loss": 1.3787,
+   "lr": 6.673506458869102e-06,
+   "grad_norm_preclip": 0.2893,
+   "train_flops": 9062492171403264.0,
+   "wall_sec": 283.2
+  },
+  {
+   "step": 1499,
+   "loss": 1.37225,
+   "lr": 5.000670158021111e-06,
+   "grad_norm_preclip": 0.1278,
+   "train_flops": 9368530845696000.0,
+   "wall_sec": 293.1
+  }
+ ],
+ "kind": "train",
+ "tags": {
+  "experiment": "core",
+  "variant": "dense_flop",
+  "task": "arithmetic"
+ },
+ "note": "Replaced design: the 48-layer post-norm dense stack (FLOP-matched baseline) barely trained (5.2% in-distribution vs about 47% for the pre-norm version), so the baseline was switched to pre-norm with a final RMSNorm."
+}

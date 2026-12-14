@@ -20,7 +20,7 @@ TASKS = {
                                 min_lr_ratio=0.01, beta2=0.95, warmup=150), 0.025, 0.01, 0.005),
     "gol": (dict(grid_max=8, k_max=4), dict(n_train=100_000, steps=800, batch=512, lr=5e-4, weight_decay=0.1,
                                           min_lr_ratio=0.1, beta2=0.95, warmup=80), 0.1, 0.0, 0.005),
-    "maze": (dict(n_min=2, n_train_max=3, n_max=4), dict(n_train=100_000, steps=800, batch=512, lr=5e-4,
+    "maze": (dict(n_min=2, n_train_max=4, n_max=5), dict(n_train=100_000, steps=800, batch=512, lr=5e-4,
                                                          weight_decay=0.1, min_lr_ratio=0.01, beta2=0.995,
                                                          warmup=80), 0.01, 0.0, 0.005),
     "sudoku": (dict(train_tier="easy"), dict(n_train=100_000, steps=800, batch=512, lr=3e-4, weight_decay=0.1,
@@ -44,7 +44,8 @@ def model_for(variant, task, seq_len, vocab_size, **over):
         return dict(base, arch="dense", dropout_core=dc)
     if variant == "dense_flop":   # same width, depth chosen so forward FLOPs match loop_stab
         loop = ModelConfig(vocab_size=vocab_size, seq_len=seq_len, **stab)
-        return dict(base, arch="dense", dropout_core=dc, n_layers=flop_matched_dense_layers(loop, seq_len))
+        return dict(base, arch="dense", dropout_core=dc, norm="pre",  # 48-layer post-norm stack does not train
+                    n_layers=flop_matched_dense_layers(loop, seq_len))
     raise ValueError(variant)
 
 
