@@ -1,0 +1,14 @@
+{
+  "name": "example-loop-stabilized",
+  "author": "nanoLoop maintainers",
+  "task": "arithmetic",
+  "task_kwargs": {},
+  "flop_tier": "M",
+  "description": "Format example only (numbers are placeholders, not results). Use `nanoloop verify-submission` before opening a PR.",
+  "code_url": "https://github.com/AdarshJ173/nanoLoop",
+  "runs": [
+    {"seed": 0, "params": 4200000, "train_flops": 5.0e15, "inference_flops_per_sample": 2.0e9, "wall_sec": 300, "physical_batch_size": 1024, "effective_batch_size": 1024, "metrics": {"id": 50.0, "ood": 10.0}},
+    {"seed": 1, "params": 4200000, "train_flops": 5.0e15, "inference_flops_per_sample": 2.0e9, "wall_sec": 300, "physical_batch_size": 1024, "effective_batch_size": 1024, "metrics": {"id": 50.0, "ood": 10.0}},
+    {"seed": 2, "params": 4200000, "train_flops": 5.0e15, "inference_flops_per_sample": 2.0e9, "wall_sec": 300, "physical_batch_size": 1024, "effective_batch_size": 1024, "metrics": {"id": 50.0, "ood": 10.0}}
+  ]
+}
