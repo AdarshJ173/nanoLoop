@@ -62,15 +62,17 @@ class EMA:
     """Exponential moving average of all parameters; evaluation uses the EMA copy."""
 
     def __init__(self, model, decay=0.999):
-        self.decay = decay
+        self.decay, self.n = decay, 0
         self.model = copy.deepcopy(model).eval()
         for p in self.model.parameters():
             p.requires_grad_(False)
 
     @torch.no_grad()
     def update(self, model):
+        self.n += 1  # warmup: early averages do not drag in the random init on short runs
+        d = min(self.decay, (1 + self.n) / (10 + self.n))
         for e, p in zip(self.model.parameters(), model.parameters()):
-            e.lerp_(p.detach(), 1 - self.decay)
+            e.lerp_(p.detach(), 1 - d)
 
 
 def grad_norm(model):
