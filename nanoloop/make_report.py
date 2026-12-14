@@ -9,7 +9,7 @@ from .report import ROOT, fmt_flops, load_results, ms, verdict
 
 FIG = os.path.join(ROOT, "docs", "figures")
 H1_THRESHOLD, H2_THRESHOLD = 3.0, 2.5
-PRIMARY = {"arithmetic": ["ood"], "gol": ["ood_h1", "ood_h2", "ood_h3", "ood_h10"], "maze": ["ood_n4"],
+PRIMARY = {"arithmetic": ["ood"], "gol": ["ood_h1", "ood_h2", "ood_h3", "ood_h10"], "maze": ["ood_n5"],
            "sudoku": ["ood_hard"]}
 
 
@@ -213,6 +213,19 @@ def h2_section():
     return "\n".join(out) or "_not run yet_", verdicts
 
 
+def ablation_section():
+    """Runs kept out of the main tables on purpose (failed designs we replaced), from leaderboard/ablations/."""
+    import glob
+    import json
+    out = []
+    for p in sorted(glob.glob(os.path.join(ROOT, "leaderboard", "ablations", "*.json"))):
+        r = json.load(open(p))
+        note = r.get("note", "")
+        m = ", ".join(f"{k} {v:.1f}" for k, v in r.get("metrics", {}).items())
+        out.append(f"- `{os.path.basename(p)}` ({r.get('params', 0) / 1e6:.1f}M params): {m}. {note}".rstrip())
+    return "\n".join(out) or "_none_"
+
+
 def gpu_accounting():
     rows = load_results("train")
     secs = sum(r["wall_sec"] for r in rows if r.get("device", "cpu") != "cpu")
@@ -279,7 +292,10 @@ OOD verdicts (threshold +{H2_THRESHOLD}):
 
 **H2 verdict: {h2_txt}.**
 
-## 8. Reproduce
+## 8. Replaced designs (negative results kept for the record)
+{ablation_section()}
+
+## 9. Reproduce
 ```bash
 pip install -e .
 python experiments/run_speedrun.py --phase 1   # core table + ablations (RTX 4090, bf16, torch.compile)
