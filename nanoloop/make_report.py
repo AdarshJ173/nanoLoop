@@ -329,6 +329,10 @@ Win rule for every comparison: paired per-seed delta over all shared seeds (3, o
 **WIN** only if mean Δ ≥ threshold, every delta has the same (positive) sign and mean Δ > 2× std. Thresholds: +2.5 pts (baselines, H2),
 +3.0 pts (H1). Everything else is reported as "no clear difference" (or LOSS if the mirror condition holds).
 Training compute on GPU summed over all logged runs: {gpu_accounting() / 3600:.2f} h of train-loop wall time.
+Loop models use about 67% of Dense-FLOPMatched's training FLOPs (one third fewer) at equal forward FLOPs per example;
+the gap is the truncated gradient horizon (see sections 1 and 3).
+Test-time compute sweeps (section 6) evaluate 1000 examples per split for the v0.1 Loop-Stabilized runs and 500 per split
+for the v0.2 Loop-Naive and Loop-DeepSup runs; core-table accuracies use the full 2000-example splits.
 
 ## 1. Core table (exact accuracy %, mean ± std over seeds)
 {core}
@@ -352,6 +356,8 @@ Training compute on GPU summed over all logged runs: {gpu_accounting() / 3600:.2
 {stab_ablation_table()}
 
 ## 6. Hypothesis 1 — where to spend test-time compute
+
+_Loop-Stabilized sweeps: 1000 examples per split (v0.1). Loop-Naive and Loop-DeepSup sweeps: 500 examples per split (v0.2)._
 {h1}
 
 Pre-registered comparisons on the primary OOD splits (budgets 2×, 4×, 8×; threshold +{H1_THRESHOLD}).
