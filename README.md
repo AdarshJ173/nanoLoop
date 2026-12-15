@@ -4,6 +4,8 @@ nanoLoop is a minimal, hackable PyTorch lab for tiny (<15M parameter) looped and
 
 The core model is one file (`nanoloop/model.py`, under 300 lines): a shared 4-layer post-norm Transformer block looped as a two-level recurrence, with the stabilizers from [*Stabilizing Recursive Reasoning*](https://arxiv.org/abs/2609.39967) (bounded update, learned gate, truncated gradient horizon, recurrence-consistent dropout, relative state noise).
 
+**Paper:** [*nanoLoop: A FLOP-Normalized Lab and Benchmark for Tiny Looped Reasoning Models*](https://adarshj173.github.io/nanoLoop/) ([PDF](paper/nanoloop-paper.pdf), [LaTeX source and figure scripts](paper/)). Every number, chart and table in it is generated from `leaderboard/results/`.
+
 ## Results
 
 <!-- RESULTS:START -->
@@ -78,7 +80,7 @@ Every row below comes from `RESULTS.md` (paired per-seed deltas against the 48-l
 
 - **Plain looping beats the dense model out of distribution on Game of Life.** Loop-Naive wins one step past the training horizon (+10.0 ± 1.5) and three steps past it (+7.8 ± 0.8) with 12× fewer parameters. In-distribution (+4.4 ± 3.3) and two steps past (+5.8 ± 3.1) do not pass the rule, and ten steps past is chance for every model.
 - **Random-depth deep supervision is the strongest loop model on Game of Life.** Loop-DeepSup (training depth drawn from 2 to 6 H-cycles per batch, same expected FLOPs) wins on three OOD splits: +10.5 ± 1.9, +7.5 ± 0.4 and +10.6 ± 3.7. It stays finite over 64 cycles, though Game of Life accuracy drifts from 60.4% at 4 cycles to 52.1% at 64.
-- **Calibrated contraction halting saves compute.** With the threshold set from data (the median step size) it matches blind looping within about a point while spending 2.6–4× instead of 8×. In v0.1 the threshold was fixed at 0.01, which never fired, so contraction looked identical to blind looping.
+- **Calibrated contraction halting saves compute.** With the threshold set from data (the median step size) it matches blind looping within about a point while spending 2.6–5.9× instead of 8× (mean over seeds at the 8× budget; the maze OOD split spends the most). In v0.1 the threshold was fixed at 0.01, which never fired, so contraction looked identical to blind looping.
 - **Every model stays finite over 64 cycles**, and the bounded update keeps the state norm flat (untrained accumulation grows about 60×).
 - **Full backpropagation through the recurrence gave the best OOD score** in the horizon sweep (5.8 vs 1.5–2.0 for truncated horizons, one seed).
 

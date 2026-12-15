@@ -1,0 +1,659 @@
+% nanoLoop: A FLOP-Normalized Lab for Tiny Looped Reasoning Models
+% Build:  cd paper && python scripts/make_figures.py && latexmk -pdf nanoloop.tex
+\documentclass[conference,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage{stix2}
+\usepackage[scaled=0.86]{inconsolata}
+\usepackage[protrusion=true,expansion=true]{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{balance}
+\usepackage{cite}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\usepackage[capitalise,nameinlink,noabbrev]{cleveref}
+\crefname{section}{Sec.}{Secs.}
+\Crefname{section}{Section}{Sections}
+\crefname{figure}{Fig.}{Figs.}
+\crefname{table}{Table}{Tables}
+
+\definecolor{linkblue}{HTML}{1F5FAE}
+\hypersetup{colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue,
+  pdftitle={nanoLoop: A FLOP-Normalized Lab and Benchmark for Tiny Looped Reasoning Models},
+  pdfauthor={A. Adarsh Jagannath},
+  pdfkeywords={looped transformers, recursive reasoning, test-time compute, benchmarking, FLOP normalization}}
+
+\graphicspath{{figures/}}
+\input{generated/numbers}
+\input{generated/tables}
+
+\newcommand{\pts}{\,pts}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\pmx}[2]{#1\,$\pm$\,#2}
+\newcommand{\WIN}{\textsc{win}}
+\newcommand{\LOSS}{\textsc{loss}}
+\newcommand{\NCD}{\emph{no clear difference}}
+
+\begin{document}
+
+\title{nanoLoop: A FLOP-Normalized Lab and Benchmark\\for Tiny Looped Reasoning Models}
+
+\author{\IEEEauthorblockN{A. Adarsh Jagannath}
+\IEEEauthorblockA{Woxsen University\\
+Hyderabad, India\\
+Code and data: \url{https://github.com/AdarshJ173/nanoLoop}}}
+
+\maketitle
+
+\begin{abstract}
+Looped (recursive) Transformers reuse one small block many times and are often reported to reason
+better than much larger dense models. Such comparisons are hard to read when the two sides spend
+different amounts of compute. We present \emph{nanoLoop}, an open, MIT-licensed PyTorch lab for
+looped reasoning models under 15M parameters, together with a benchmark in which every number is
+reported with its parameter count, its training FLOPs and its inference FLOPs, and every loop model
+is compared against a dense model matched on forward FLOPs. The core model is a shared four-layer
+block run as a two-level recurrence with the stabilizers of recent recursive-reasoning work (bounded
+update, learned gate, truncated gradient horizon, recurrence-consistent dropout and state noise). On
+three synthetic tasks (arithmetic with hidden operators, Conway's Game of Life and mazes) and a
+pre-registered paired-seed win rule, a plain loop of 4.2M parameters beats a 50.4M-parameter
+FLOP-matched dense model out of distribution on Game of Life (\ndgolohonenaive\pts\ one step past
+the training horizon) while using about one third fewer training FLOPs, and random-depth deep
+supervision wins on three out-of-distribution splits (up to \ndgolohthreedeepsup\pts). Most of the
+other results are negative: the full stabilizer stack loses in distribution on two tasks, no single
+stabilizer helps on its own, maze differences vanish at five seeds, only \nnwinsblind\ of
+\nncmp\ test-time search comparisons beat blind looping, and deep-to-shallow self-distillation loses
+to plain training on every seed. An audit of our own first release found three reporting errors,
+which we describe and correct. All \nnjson\ result files, the figure scripts and this paper are
+regenerated from the repository; the full study cost about \$4 of rented GPU time.
+\end{abstract}
+
+\begin{IEEEkeywords}
+looped transformers, recursive reasoning, test-time compute, compute-matched evaluation,
+reproducibility, negative results
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+A looped model applies the same block of layers again and again to a latent state, so its depth
+at inference is a free parameter while its parameter count stays fixed. The idea goes back to
+Universal Transformers~\cite{dehghani2019ut} and adaptive computation time~\cite{graves2016act},
+and it has returned in several forms: Transformers that loop to execute
+programs~\cite{giannou2023looped} or learn algorithms~\cite{yang2024looped}, latent
+``thoughts'' that replace chain-of-thought tokens~\cite{saunshi2025latent}, recurrent-depth language
+models that scale test-time compute~\cite{geiping2025recurrent}, and small two-level recursive
+reasoners such as HRM~\cite{wang2025hrm}, TRM~\cite{jolicoeur2025trm} and URM~\cite{gao2025urm},
+which report strong puzzle accuracy from a few million parameters. Recent work studies what limits
+these models and proposes stabilizers for the recursion~\cite{shakhvalieva2026limits}, fixed-point
+views of halting~\cite{movahedi2026fixed}, adaptive looping~\cite{you2026adaptive}, and ways to spend
+extra test-time compute through resampling~\cite{illouz2026resample} or input-side
+search~\cite{shi2026input}.
+
+A small looped model is cheap to store but not cheap to run: a 4.2M-parameter block applied 48
+times costs as much per example as a 50M-parameter dense stack. Comparing a looped model against a
+dense model of the \emph{same parameter count} therefore mixes two effects, the inductive bias of
+weight sharing and simply spending twelve times more compute. The opposite mistake is also easy to
+make: the gradient through a long recursion is usually truncated, so a loop with the same forward
+cost can be much cheaper to \emph{train}. A fair comparison needs both numbers.
+
+nanoLoop is built around that bookkeeping. We make four contributions.
+\begin{enumerate}
+\item A minimal, readable lab (\cref{sec:lib}): the model is one file of under 300 lines, every
+  run writes a JSON record with exact parameter, training-FLOP and inference-FLOP counts, and the
+  report, README table and every figure and table in this paper are regenerated from those files.
+\item A FLOP-normalized benchmark (\cref{sec:bench}) with hash-disjoint in- and
+  out-of-distribution splits on three tasks, two dense baselines (parameter-matched and
+  forward-FLOP-matched) and a paired-seed win rule fixed before the runs.
+\item A study of \nnjson\ runs over two releases (\cref{sec:results}): headline comparisons, a
+  one-at-a-time stabilizer ablation, stability over 64 cycles, gradient horizons, test-time search
+  (H1) and deep-to-shallow self-distillation (H2).
+\item An audit of our own first release (\cref{sec:audit}) that found and corrected three
+  reporting errors, and an honest account of what did not work (\cref{sec:limits}).
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Weight-shared depth.} Universal Transformers~\cite{dehghani2019ut} share one layer across
+depth and use ACT~\cite{graves2016act} to halt; PonderNet~\cite{banino2021pondernet} learns a
+probabilistic halting distribution. Deep equilibrium models~\cite{bai2019deq} take the limit of
+infinite depth and solve for a fixed point. Looped Transformers can emulate programmable
+computers~\cite{giannou2023looped} and learn in-context algorithms with fewer
+parameters~\cite{yang2024looped}, and looping a few layers can match much deeper models on
+reasoning tasks~\cite{saunshi2025latent}. Geiping et~al.~\cite{geiping2025recurrent} scale a
+recurrent-depth language model and spend more iterations at test time.
+
+\textbf{Easy-to-hard extrapolation.} Recurrent networks trained on small mazes and prefix sums can
+solve larger instances by thinking longer~\cite{schwarzschild2021think}; recall of the input and
+progressive training prevent ``overthinking'' when they are looped far past training
+depth~\cite{bansal2022endtoend}. Our Game of Life splits that run one to ten steps past the trained
+horizon and our larger maze split test the same kind of extrapolation.
+
+\textbf{Small recursive reasoners.} HRM~\cite{wang2025hrm} couples a fast low-level and a slow
+high-level recurrent module trained with deep supervision and a one-step gradient. TRM~\cite{jolicoeur2025trm}
+simplifies this to one tiny network recursing on a latent and an answer state, and
+URM~\cite{gao2025urm} revisits the Universal Transformer in the same setting. Shakhvalieva
+et~al.~\cite{shakhvalieva2026limits} analyse what limits such models and propose a stabilized
+recursion: a bounded, gated update, a truncated gradient horizon, recurrence-consistent dropout in
+the spirit of variational dropout~\cite{gal2016dropout}, and relative state noise. nanoLoop
+reimplements that recipe at a smaller scale and asks how much each part matters.
+
+\textbf{Test-time compute for loops.} Extra depth is the obvious way to spend compute at test
+time. Alternatives include resampling the answer or latent state~\cite{illouz2026resample},
+stopping when the state stops moving~\cite{movahedi2026fixed}, learned continuation~\cite{you2026adaptive}
+and searching over restated inputs~\cite{shi2026input}. Our H1 sweep implements simplified
+versions of the first two and compares them against blind looping at matched inference FLOPs.
+
+\textbf{Distillation and supervision.} Deep supervision adds losses at intermediate
+depths~\cite{lee2015dsn}; knowledge distillation trains a student on a teacher's soft
+targets~\cite{hinton2015distilling}. Our H2 asks whether a loop run twice as deep can teach its own
+shallow self.
+
+\textbf{Minimal labs.} nanoLoop follows the spirit of nanoGPT~\cite{karpathy2022nanogpt} and
+modded-nanogpt speedruns~\cite{jordan2024modded}: small, hackable code and a public, timed
+benchmark. The model uses standard parts: attention~\cite{vaswani2017attention},
+RoPE~\cite{su2021roformer}, RMSNorm~\cite{zhang2019rmsnorm}, SwiGLU~\cite{shazeer2020glu}, and
+Adam-atan2~\cite{everett2024scaling}, a variant of Adam~\cite{kingma2015adam}, in
+PyTorch~\cite{paszke2019pytorch}.
+
+% ============================================================================
+\section{The nanoLoop Library}
+\label{sec:lib}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_arch}
+  \caption{System architecture. Three entry points (the CLI, the speedrun driver and the tests)
+  call six small library modules. Each run writes one JSON record with its exact parameter and
+  FLOP counts; the report, the README table and every figure and table in this paper are
+  generated from those records, and CI fails if the committed report differs from a fresh one.}
+  \label{fig:arch}
+\end{figure*}
+
+\Cref{fig:arch} shows the system. The library has six modules: \code{tasks} (generators and
+splits), \code{model} (dense and loop models), \code{flops} (analytic FLOP counts),
+\code{train} (training loop, EMA, logging), \code{ttc} (test-time compute strategies) and
+\code{report} (tables and verdicts). Entry points are a command-line tool, a speedrun driver that
+runs whole phases on a rented GPU, and 78 unit tests that include a CPU smoke run.
+
+\subsection{The loop cell}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{fig_loop}
+  \caption{The loop cell. Input tokens are embedded once. A low-level state $z_L$ is updated $L$
+  times per high-level cycle and the answer state $z_H$ once, always with the same shared
+  four-layer block $f$. With $(H,L)=(4,2)$ one ACT step makes 12 block calls, i.e.\ 48 layer
+  applications. Insets: the three update rules and the shared block.}
+  \label{fig:loop}
+\end{figure*}
+
+Tokens are embedded once, $\tilde{x}=E[\text{tokens}]$. Two states, a fast low-level state $z_L$ and
+a slow high-level (answer) state $z_H$, start from learned vectors. One ACT step runs $H$ high-level
+cycles (\cref{fig:loop}); each cycle makes $L$ low-level updates and then one high-level update:
+\begin{equation}
+\begin{aligned}
+z_L &\leftarrow U_L\big(z_L,\, f(z_L+z_H+\tilde{x})\big) && \times L,\\
+z_H &\leftarrow U_H\big(z_H,\, f(z_H+z_L)\big) && \times 1,
+\end{aligned}\quad\text{repeated } H \text{ times,}
+\label{eq:loop}
+\end{equation}
+followed by logits $W_{\text{out}} z_H$ and a halting logit $q=w_q^\top \operatorname{mean}_{\text{pos}}(z_H)$.
+The shared block $f$ is four post-norm Transformer layers with bidirectional attention, RoPE,
+RMSNorm and SwiGLU at width $d=256$ with 4 heads (about 4.2M parameters). We use $(H,L)=(4,2)$ and
+one ACT step per example in training, so the block is applied $H(L+1)=12$ times.
+
+\textbf{Update rules.} \code{naive} replaces the state, $z\leftarrow c$, as in HRM and TRM.
+\code{accum} adds, $z\leftarrow z+c$, and is used only as a stress test. \code{stabilized}
+follows~\cite{shakhvalieva2026limits}:
+\begin{equation}
+\begin{aligned}
+\Delta &= c-z, \qquad \hat\Delta = \Delta \,/\, \max\!\big(\|\Delta\|/(\tau\|z\|),\,1\big),\\
+z &\leftarrow \operatorname{RMSNorm}\!\big(z+\sigma(w^\top s+b)\,\hat\Delta\big),
+\end{aligned}
+\label{eq:stab}
+\end{equation}
+per token, with $\tau=0.7$ and the gate input $s$ equal to the sum fed to the block. The ratio in
+the bound is detached. The ablation can switch on only the bound or only the gate.
+
+\textbf{Truncated horizon.} Only the last $K_H$ high-level cycles and, inside them, the last $K_L$
+low-level updates run with autograd; everything earlier runs without gradient. We use
+$(K_L,K_H)=(2,2)$. A unit test checks the exact set of gradient-carrying updates for (2,2), (1,1),
+(1,3) and full backpropagation.
+
+\textbf{Regularizers.} Recurrence-consistent dropout samples each mask once per trajectory and reuses
+it at every cycle. Relative state noise adds $\eta\|u\|\epsilon$ with $\eta=0.005$ to the input and
+both states before each ACT step. The halting head is trained with binary cross-entropy (weight 0.5)
+on whether the whole sequence is correct; it is used by the resampling strategies to pick a start.
+\code{Loop-DeepSup} draws the training depth $H\sim\mathcal{U}\{2,\dots,6\}$ per batch, so its
+expected FLOPs equal the fixed-depth loop.
+
+\textbf{Training.} All models use Adam-atan2 ($a=1.27$, $b=1$, decoupled weight decay)~\cite{everett2024scaling},
+gradient clipping at 1.0, linear warm-up and cosine decay, an EMA of weights (0.999) for
+evaluation, bfloat16 and \code{torch.compile}. Per-task step counts, batch sizes and learning
+rates live in one presets file and are identical across models.
+
+\subsection{FLOP accounting}
+
+FLOPs count matrix multiplications only, at two FLOPs per multiply-add, including attention
+scores and the output head. A forward pass of the loop costs 12 block applications. The backward
+pass costs twice the forward, but only for gradient-enabled applications, so with $(K_L,K_H)=(2,2)$
+the loop's training cost is about \ntrainratio\% of a dense model with the same forward cost, i.e.\
+one third fewer training FLOPs. The FLOP-matched dense baseline has its depth chosen so that its
+forward FLOPs equal the loop's; at $d=256$ this is 48 layers and 50.4M parameters,
+\nparamratio$\times$ the loop. A 48-layer post-norm stack barely trained (5.2\% in-distribution on
+arithmetic against about 47\% for pre-norm), so the baseline uses pre-norm with a final RMSNorm; the
+failed variant is kept in the repository.
+
+\subsection{Data flow}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_dfd}
+  \caption{Level-1 data-flow diagram. Processes (rounded) transform data; open rectangles are data
+  stores. Every number a reader sees flows from D2 (result JSONs) through process 6.0; nothing in
+  the report or this paper is typed by hand.}
+  \label{fig:dfd}
+\end{figure*}
+
+\Cref{fig:dfd} traces data through the system. Task generators (1.0) produce examples whose
+splits are fixed by a SHA-256 hash of each example, so in- and out-of-distribution sets can never
+overlap. Training (2.0) logs to the run record; evaluation (3.0) and test-time compute (4.0) add
+accuracy and measured inference FLOPs per split and strategy; the report (6.0) reads only the
+stored records. The same records feed the paper: a script reads them and writes every chart,
+table and number macro used in this document.
+
+% ============================================================================
+\section{Benchmark}
+\label{sec:bench}
+
+\subsection{Tasks}
+
+\textbf{Arithmetic with hidden operators.} Each example is a reverse-Polish expression of 3--8
+operands with digits 1--9 and operators $+,-,\times,\div$ (exact division only), where the
+operators are hidden as ``?'' and the model must output the value. In-distribution answers lie in
+0--101 and 20\% of operand multisets are held out; the out-of-distribution split has answers in
+102--201.
+
+\textbf{Game of Life.} The model sees a board under rule B3/S23~\cite{gardner1970life} with a dead
+border and a step count $k\le4$ and outputs the board after $k$ steps. 85\% of patterns are used in
+training. Out-of-distribution splits ask for $k+1$, $k+2$, $k+3$ and $k+10$ steps (``OOD +1'' to
+``OOD +10'').
+
+\textbf{Mazes.} Perfect mazes are generated with Kruskal's algorithm~\cite{kruskal1956}; the model
+marks the shortest path. Training sizes are 2--4 cells per side and the out-of-distribution split
+is size 5.
+
+A Sudoku task is implemented but was not run. Every split has 2000 evaluation examples and
+accuracy is exact match on the whole answer.
+
+\subsection{Models and compute}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_cost}
+  \caption{Parameters and training FLOPs per model and task (log scale). The loop matches
+  Dense-FLOPMatched on forward FLOPs per example with \nparamratio$\times$ fewer parameters and
+  about one third fewer training FLOPs.}
+  \label{fig:cost}
+\end{figure}
+
+We compare five models. \emph{Dense-ParamMatched} is the shared block applied once: the same
+parameters and 1/12 of the loop's forward FLOPs. \emph{Dense-FLOPMatched} is the 48-layer
+pre-norm stack. \emph{Loop-Naive} is the loop with the \code{naive} update and no stabilizers,
+\emph{Loop-Stabilized} adds all four stabilizers, and \emph{Loop-DeepSup} is Loop-Naive with
+random training depth. \Cref{fig:cost} shows their cost and \cref{tab:core} gives every
+accuracy.
+
+\begin{table*}[t]
+  \centering
+  \caption{Core results: exact accuracy (\%), mean\,$\pm$\,s.d.\ over seeds, with parameters,
+  forward FLOPs per example and training FLOPs. Best per column in bold.}
+  \label{tab:core}
+  \footnotesize
+  \setlength{\tabcolsep}{4.2pt}
+  \coretable
+\end{table*}
+
+\subsection{Win rule}
+
+Every comparison is a paired difference per seed, $\Delta_s = \text{acc}_{\text{model},s} -
+\text{acc}_{\text{dense},s}$, over the seeds both models share. A comparison is a \WIN\ only if the
+mean $\Delta$ is at least a threshold, every $\Delta_s$ is positive and the mean exceeds twice the
+standard deviation; \LOSS\ is the mirror condition and everything else is reported as \NCD. The
+threshold is $+2.5$ points for baselines and H2 and $+3.0$ for H1. The rule was fixed before the
+runs. It has no correction for multiple comparisons, which we discuss in \cref{sec:limits}.
+
+\subsection{Protocol}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_pipeline}
+  \caption{Experimental protocol. v0.1 ran the core table and the two hypotheses; an audit of its
+  report found three errors; v0.2 added seeds, models and ablations and re-ran H1 with a
+  calibrated halting threshold. Every phase writes JSON records that pass through the same win
+  rule and report generator.}
+  \label{fig:pipeline}
+\end{figure*}
+
+\Cref{fig:pipeline} shows the protocol. Release v0.1 (3.09 GPU-hours on two RTX 4090s) ran the
+core table with three seeds (one seed for maze Dense-ParamMatched), a gradient-horizon sweep, a
+batch-size check, a 64-cycle stability test and both hypotheses. After an audit
+(\cref{sec:audit}), release v0.2 (about 1.5 GPU-hours on one RTX 4090) raised mazes to five seeds,
+added Loop-Naive and Loop-DeepSup as headline models, ran a one-at-a-time stabilizer ablation and
+four same-seed reruns, and repeated H1 on the new models with a calibrated halting threshold.
+
+% ============================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Headline: looping helps out of distribution on Game of Life}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.86\textwidth]{fig_gol_splits}
+  \caption{Game of Life accuracy per split (mean over 3 seeds; dots are seeds). Both plain loop
+  models beat the 12$\times$ larger FLOP-matched dense model one to three steps past the training
+  horizon; ten steps past is near chance for every model.}
+  \label{fig:gol}
+\end{figure*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_delta_forest}
+  \caption{Paired $\Delta$ against Dense-FLOPMatched for every task, split and loop model
+  (mean\,$\pm$\,s.d.\ over seeds). Filled markers pass the win rule; the dashed lines mark the
+  $\pm2.5$-point threshold.}
+  \label{fig:forest}
+\end{figure}
+
+\Cref{fig:gol,fig:forest} summarise the main comparison (all rows are in \cref{tab:head}, \cref{app:head}). On Game of Life, Loop-Naive beats Dense-FLOPMatched one step past the training horizon
+(\pmx{\ndgolohonenaive}{\nsgolohonenaive}) and three steps past
+(\pmx{\ndgolohthreenaive}{\nsgolohthreenaive}), both \WIN s, with \nparamratio$\times$ fewer
+parameters and about one third fewer training FLOPs. In distribution
+(\pmx{\ndgolidnaive}{\nsgolidnaive}) and two steps past
+(\pmx{\ndgolohtwonaive}{\nsgolohtwonaive}) the gap is positive but does not pass the rule.
+Loop-DeepSup is the strongest model: it wins on three out-of-distribution splits,
+\pmx{\ndgolohonedeepsup}{\nsgolohonedeepsup}, \pmx{\ndgolohtwodeepsup}{\nsgolohtwodeepsup} and
+\pmx{\ndgolohthreedeepsup}{\nsgolohthreedeepsup}. Ten steps past training is near chance for
+every model.
+
+Arithmetic is \NCD\ for Loop-Naive (\ndarithidnaive\ in distribution, \ndarithonaive\ out of
+distribution). Loop-Stabilized \emph{loses} in distribution on both arithmetic
+(\pmx{\ndarithidstab}{\nsarithidstab}) and Game of Life (\pmx{\ndgolidstab}{\nsgolidstab}).
+
+\subsection{Mazes: no clear difference at five seeds}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_maze_seeds}
+  \caption{Maze accuracy per seed. Plain loops collapse on one seed each; Loop-Stabilized is the
+  only loop model without a collapse. Out-of-distribution variance is large for every model.}
+  \label{fig:maze}
+\end{figure}
+
+In v0.1 Loop-Stabilized appeared to beat the dense model on the size-5 maze split by 18.4 points
+over three seeds. With five seeds the gap is \pmx{\ndmazeonfivestab}{\nsmazeonfivestab}, mainly
+because the dense model scores 63.2\% on the new seed 3; Loop-Naive is
+\pmx{\ndmazeonfivenaive}{\nsmazeonfivenaive} and Loop-DeepSup
+\pmx{\ndmazeonfivedeepsup}{\nsmazeonfivedeepsup}. None passes the rule (\cref{fig:maze}). Plain
+looping is fragile here: Loop-Naive collapsed on seed 2 (9.3\% in distribution) and Loop-DeepSup on
+seed 1 (13.0\%). Loop-Stabilized never collapsed in five seeds, the clearest benefit the
+stabilizers bought in this study, although it trails the dense model in distribution
+(\pmx{\ndmazeidstab}{\nsmazeidstab}).
+
+\subsection{Stabilizer ablation}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_ablation}
+  \caption{Adding one stabilizer at a time to Loop-Naive on Game of Life (seed 0): change in mean
+  accuracy over the five splits. No single part helps; all four together cost the most.}
+  \label{fig:abl}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Stabilizer ablation on Game of Life, seed 0 (accuracy \%). $\bar\Delta$ is the
+  change in mean accuracy over the five splits relative to Loop-Naive.}
+  \label{tab:abl}
+  \footnotesize
+  \setlength{\tabcolsep}{2.4pt}
+  \abltable
+\end{table}
+
+Because Loop-Stabilized lost where Loop-Naive did not, v0.2 added each stabilizer to Loop-Naive on
+its own (\cref{fig:abl,tab:abl}). On Game of Life none helps: the bounded update changes the
+five-split mean by $-1.4$ points, the gate by $-0.4$, recurrence-consistent dropout by $-1.1$ and
+state noise by $-0.8$. Dropout costs 15 points in distribution (45.4\% against 60.8\%) while
+gaining a few points out of distribution. All four together cost $-6.7$ points. The Loop-Stabilized
+row is seed 0 with batch 512; with gradient accumulation (128$\times$4) the same seed gives 50.1\%
+in distribution, 11.5\% at OOD +1 and 3.7\% at OOD +10 instead of 50.8\%, 4.9\% and 21.4\%, so the
+out-of-distribution numbers of this one seed are unstable and should not be read as an effect of
+the stabilizers. That seed's 21.4\% at OOD +10 is an unexplained outlier; it is the reason
+Loop-Stabilized's OOD +10 mean in \cref{tab:core} is \pmx{9.2}{10.6}.
+
+\subsection{Stability over 64 cycles and gradient horizons}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_stability}
+  \caption{Accuracy when looping past the training depth (4 cycles) up to 64 cycles, seed 0, and
+  the norm of $z_H$ for an untrained model under the accumulating and stabilized updates. All
+  trained models stay finite; accuracy drifts down on arithmetic and Game of Life.}
+  \label{fig:stab}
+\end{figure*}
+
+Every trained model stays finite over 64 high-level cycles (\cref{fig:stab}), but accuracy does
+not hold. On arithmetic Loop-Naive falls from 48.9\% at 4 cycles to 24.3\% at 8 and 18.2\% at 64,
+and Loop-Stabilized falls from 43.9\% to 0.2\%. On Game of Life Loop-Naive drifts from 60.4\% to
+57.4\%, Loop-DeepSup from 60.4\% to 52.1\% and Loop-Stabilized from 50.0\% to 20.1\%. On mazes
+Loop-Stabilized holds best (97.4\% to 89.5\%). The bounded update keeps the state norm of an
+untrained model flat, while the accumulating update grows from about 130 to $8.1\times10^3$, roughly
+60$\times$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_horizon}
+  \caption{Gradient-horizon sweep on arithmetic (Loop-Stabilized, seed 0): training FLOPs against
+  out-of-distribution accuracy. Full backpropagation costs 50\% more than $(2,2)$ and gives the
+  best OOD score.}
+  \label{fig:horizon}
+\end{figure}
+
+The gradient-horizon sweep (\cref{fig:horizon}, one seed) shows that truncation trades accuracy for
+training cost: $(K_L,K_H)=(1,1)$ costs 4.16\,PFLOPs and reaches 41.4\% in distribution and 1.6\% out
+of distribution, $(2,2)$ costs 6.25\,PFLOPs for 44.3\% and 2.0\%, and full backpropagation costs
+9.37\,PFLOPs for 46.1\% and 5.8\%. With one seed this is a direction, not a result.
+
+\subsection{H1: test-time search}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_ttc}
+  \caption{Test-time compute: accuracy against inference budget (multiples of one base pass) on
+  Game of Life OOD +1 (top) and the size-5 maze split (bottom), one column per loop model. Means
+  over seeds; the Loop-Stabilized sweeps (v0.1) use 1000 examples per split and the Loop-Naive and
+  Loop-DeepSup sweeps (v0.2) 500. No strategy is consistently better than blind looping.}
+  \label{fig:ttc}
+\end{figure*}
+
+\begin{table}[t]
+  \centering
+  \caption{Every H1 setting that passes the win rule (threshold $+3.0$) against blind looping
+  or against stopping at 1$\times$. No setting does both.}
+  \label{tab:h1}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \honetable
+\end{table}
+
+H1 asks whether spending extra inference compute on search beats spending it on blind depth. We
+compare five strategies at budgets of 1, 2, 4 and 8 base passes: \code{blind} (more ACT steps),
+\code{resample\_y} and \code{resample\_z} (parallel starts with the answer or latent state
+re-drawn, chosen by the halting logit, simplified from~\cite{illouz2026resample}),
+\code{contraction} (per-example halting when the relative step of $z_H$ falls below
+$\varepsilon$, with unused steps given to unconverged examples, after~\cite{movahedi2026fixed}) and
+\code{consistency} (majority vote over noisy runs). Inference FLOPs are measured, not assumed.
+
+Search is weak (\cref{fig:ttc,tab:h1}). Of \nncmp\ search-against-blind comparisons on the primary
+out-of-distribution splits, \nnwinsblind\ pass the rule, all on Loop-Stabilized, where extra blind
+looping itself hurts. Separately, \nnbeatone\ settings on the maze OOD split beat stopping at
+1$\times$, the best being \code{resample\_z} at 8$\times$ (\nbestbeatone\pts), but none of them
+beats blind looping at the same budget. No setting does both, and Loop-Naive and Loop-DeepSup show
+no search wins at all.
+
+\textbf{Calibrated halting.} In v0.1 the contraction threshold was fixed at
+$\varepsilon=0.01$, which never fired, so contraction spent exactly the full budget and looked
+identical to blind looping. v0.2 sets $\varepsilon$ from data (0.05, 0.1, and the median step
+size, ``q0.5''). At the 8$\times$ budget contraction@q0.5 spends \ncontrlo--\ncontrhi$\times$ the
+base pass (mean over seeds; the maze OOD split spends the most) and stays within
+\ncontrgap\ point of blind looping. It saves compute; it does not improve accuracy.
+
+\subsection{H2: deep-to-shallow self-distillation}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig_h2}
+  \caption{H2 on Loop-Stabilized: in-distribution accuracy per seed after plain training and after
+  distilling a 2$\times$-deep EMA teacher into the 1$\times$ student, with the same extra FLOPs.
+  Distillation is worse on every seed.}
+  \label{fig:h2}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{H2 per seed. Both arms continue the same checkpoint with equal extra training FLOPs
+  (teacher forward passes are charged to the distillation arm).}
+  \label{tab:h2}
+  \footnotesize
+  \setlength{\tabcolsep}{3.2pt}
+  \htwotable
+\end{table}
+
+H2 asks whether the loop run at twice its depth can teach its own one-depth forward pass. The
+student minimises the supervised loss plus $\mathrm{KL}(p_{\text{teacher}}\,\|\,p_{\text{student}})$
+and $0.1\,\|z_H^{\text{student}} - \operatorname{sg}(z_H^{\text{teacher}})\|^2$, where the teacher
+is the EMA copy run for $2T$ ACT steps; the control continues training with the plain loss until it
+has spent exactly the same FLOPs. Plain training wins in distribution on every seed
+(\cref{fig:h2,tab:h2}): $-25.6$, $-46.7$ and $-23.7$ points on arithmetic and $-5.5$, $-30.1$ and
+$-22.9$ on Game of Life; out of distribution the difference is not clear. v0.2 planned to repeat H2
+on Game of Life with Loop-DeepSup, gated on the teacher being better than the student. Running
+Loop-DeepSup at 2$\times$ changed accuracy by \ngatemean\ points relative to 1$\times$ on average, so the gate
+failed and the run was skipped: a deeper teacher had nothing to teach.
+
+% ============================================================================
+\section{Audit and Corrections}
+\label{sec:audit}
+
+Before v0.2 we audited the v0.1 report against the raw records and found three errors.
+\begin{enumerate}
+\item \textbf{H1 verdict.} The v0.1 report stated that no strategy beat stopping at 1$\times$.
+  The code that produced the sentence only checked strategies that had already beaten blind
+  looping. Checking all settings shows the maze results in \cref{tab:h1}. The corrected verdict is
+  ``weak and mixed'', not ``never''.
+\item \textbf{Contraction threshold.} The fixed $\varepsilon=0.01$ never triggered, so every
+  contraction row equalled blind looping at the full 8.0$\times$ budget. v0.2 calibrates it and
+  reports FLOPs spent and the share of examples halted for each cell.
+\item \textbf{Maze evidence.} The v0.1 maze claim rested on three seeds with very large variance.
+  Two more seeds removed it.
+\end{enumerate}
+We also reran \nnrerun\ runs with the same seed to measure noise from non-deterministic
+bfloat16 kernels and compilation. In-distribution accuracy moved by at most \nrerunidmax\ points,
+Game of Life OOD by up to \nrerungolood\ points, and maze OOD by \nrerunmazeood\ points (56.3\% to
+64.3\%), which shows how noisy the maze OOD split is even before seed variation.
+
+% ============================================================================
+\section{Limitations}
+\label{sec:limits}
+
+\textbf{Scale.} The models have 4.2M parameters at $d=256$ and train for minutes; the reference
+recipe~\cite{shakhvalieva2026limits} uses $d=512$, 13.6M parameters, up to 16 ACT steps and much
+longer training. Our negative findings about stabilizers may not transfer to that regime, and
+absolute accuracies are not comparable with published tables.
+
+\textbf{Seeds and statistics.} Core results use three seeds (five on mazes), the ablation, the
+stability test, the horizon sweep and the batch check use seed 0 only, and the win rule has no
+correction for multiple comparisons. With roughly 25 headline comparisons and 252 H1 comparisons,
+some \WIN s could be chance; the three H1 wins in particular should be read as such.
+
+\textbf{Evaluation sizes.} Core tables use 2000 examples per split, but the H1 sweeps use 1000
+(v0.1, Loop-Stabilized) and 500 (v0.2, Loop-Naive and Loop-DeepSup) examples per split.
+
+\textbf{Task quirks.} On Game of Life the OOD +10 split can be easier than OOD +1 for some boards
+(many patterns die or become still lifes), so it is not a clean ``harder'' split. The arithmetic
+OOD split is near chance for all models, so it does not separate them. Sudoku is implemented but
+was not run, and a heavier arithmetic configuration was skipped for budget.
+
+\textbf{Simplifications.} nanoLoop trains with one ACT step and no learned halting, uses softmax
+cross-entropy rather than stablemax, reads the halting logit from mean-pooled $z_H$, and implements
+simplified one-shot versions of answer resampling and fixed-point halting. Input-side
+search~\cite{shi2026input} and learned continuation~\cite{you2026adaptive} were not implemented.
+
+% ============================================================================
+\section{Reproducibility}
+\label{sec:repro}
+
+All code, configurations and the \nnjson\ result files are public under the MIT license. Runs used
+PyTorch 2.8 with CUDA 12.8 on rented NVIDIA RTX 4090 GPUs: v0.1 took 3.09 GPU-hours on two cards
+(about \$2.75) and v0.2 about 1.5 GPU-hours on one card (about \$1.30), \ntrainhours\ hours of
+training-loop wall time in total. Seeds are 0--2 (0--4 on mazes). The complete pipeline is
+\begin{small}
+\begin{verbatim}
+python experiments/run_speedrun.py --phase 1
+python experiments/run_speedrun.py --phase 2
+python experiments/run_speedrun.py --phase 3
+nanoloop report        # RESULTS.md + README table
+python paper/scripts/make_figures.py
+cd paper && latexmk -pdf nanoloop.tex
+\end{verbatim}
+\end{small}
+Continuous integration runs the unit tests and a CPU smoke run and fails if the committed
+\code{RESULTS.md} or README table differs from a fresh \code{nanoloop report}. Every figure, table
+and in-text number in this paper is generated from the same records by
+\code{paper/scripts/make\_figures.py}; charts are drawn with Matplotlib~\cite{hunter2007matplotlib}
+and diagrams with Ti\emph{k}Z.
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Under strict compute matching, a plain 4.2M-parameter loop beats a 50M-parameter dense model of
+equal forward cost when asked to run Game of Life a few steps past its training horizon, and
+training at random depths makes that advantage larger and more consistent. Beyond that one task,
+the honest summary is mostly negative at this scale: the stabilizer stack hurts in distribution and
+no single part helps on its own, apparent maze gains disappear with more seeds, test-time search
+rarely beats blind depth, and a model run deeper is not a useful teacher for itself. The one clear
+benefit of the stabilizers was robustness: they removed seed collapses on mazes. We hope the lab,
+the bookkeeping and the corrections are as useful as the results.
+
+\appendices
+\section{All Headline Comparisons}
+\label{app:head}
+\Cref{tab:head} lists every loop-versus-dense comparison behind \cref{fig:forest}.
+
+\begin{table}[t]
+  \centering
+  \caption{Each loop model against Dense-FLOPMatched: paired per-seed $\Delta$ (model $-$ dense),
+  mean\,$\pm$\,s.d., and the verdict under the win rule.}
+  \label{tab:head}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \headtable
+\end{table}
+
+
+\section*{Acknowledgment}
+AI tools assisted with writing code and drafting this paper. All results were produced by the
+released code, and all numbers in the text are generated from the released result files.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

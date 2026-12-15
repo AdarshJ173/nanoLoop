@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nanoLoop: A FLOP-Normalized Lab and Benchmark for Tiny Looped Reasoning Models</title>
+<meta name="description" content="A FLOP-normalized lab and benchmark for tiny looped (recursive) reasoning models: every number with its parameters, training FLOPs and inference FLOPs, against compute-matched dense baselines.">
+<meta name="author" content="A. Adarsh Jagannath">
+<meta name="citation_title" content="nanoLoop: A FLOP-Normalized Lab and Benchmark for Tiny Looped Reasoning Models">
+<meta name="citation_author" content="Jagannath, A. Adarsh">
+<meta name="citation_publication_date" content="2026/12/15">
+<meta name="citation_pdf_url" content="nanoloop-paper.pdf">
+<meta property="og:title" content="nanoLoop: A FLOP-Normalized Lab and Benchmark for Tiny Looped Reasoning Models">
+<meta property="og:description" content="A 4.2M-parameter loop vs a 50M-parameter FLOP-matched dense model: what holds up, and what doesn't.">
+<meta property="og:type" content="article">
+<meta property="og:image" content="figures/fig_gol_splits.png">
+<meta name="theme-color" content="#1F5FAE">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1f1f1f; --ink2:#5c5c5c; --ink3:#8a8a8a; --rule:#e6e6e6; --bg:#fbfbf9; --panel:#ffffff;
+  --accent:#1F5FAE; --accent-ink:#ffffff; --accent-soft:#e8f0fa;
+  --win:#00704f; --win-bg:#e6f5ef; --loss:#a63a00; --loss-bg:#fdeee4;
+  --naive:#257de0; --stab:#f47230; --deep:#00a888;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --measure:44rem; --wide:68rem;
+}
+@media (prefers-color-scheme:dark){
+  :root{--ink:#ececec;--ink2:#b4b4b4;--ink3:#8c8c8c;--rule:#33363b;--bg:#141518;--panel:#1c1e22;
+    --accent:#7fb0f0;--accent-ink:#0d1520;--accent-soft:#1d2a3b;--win:#6fd6ae;--win-bg:#163128;--loss:#ffa66e;--loss-bg:#3a2416;}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:4.5rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.68 var(--serif);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-kerning:normal}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;z-index:99;background:var(--panel);padding:.5rem 1rem}
+
+/* nav */
+nav.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--rule)}
+nav.top .in{max-width:var(--wide);margin:0 auto;padding:.7rem 1.25rem;display:flex;gap:1.25rem;align-items:center;font:500 .875rem/1 var(--sans)}
+nav.top .brand{font-weight:700;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+nav.top .links{display:flex;gap:1.1rem;overflow-x:auto;scrollbar-width:none}
+nav.top .links a{color:var(--ink2);text-decoration:none;white-space:nowrap}
+nav.top .links a:hover{color:var(--ink)}
+nav.top .pdf{margin-left:auto;white-space:nowrap}
+
+/* hero */
+header.hero{max-width:var(--wide);margin:0 auto;padding:4.5rem 1.25rem 2.5rem;text-align:center}
+.kicker{font:600 .78rem/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 1.1rem}
+h1{font:700 clamp(2rem,4.6vw,3.15rem)/1.12 var(--sans);letter-spacing:-.025em;margin:0 auto 1.4rem;max-width:52rem;text-wrap:balance}
+.authors{font:500 1.05rem/1.5 var(--sans);margin:0}
+.affil{font:400 .95rem/1.5 var(--sans);color:var(--ink2);margin:.2rem 0 2rem}
+.btns{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:.5rem;font:600 .92rem/1 var(--sans);padding:.8rem 1.25rem;border-radius:999px;
+  border:1px solid var(--rule);background:var(--panel);color:var(--ink);text-decoration:none;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn svg{width:1.05em;height:1.05em}
+.btn.small{padding:.5rem .9rem;font-size:.82rem}
+
+/* stats */
+.stats{max-width:var(--wide);margin:0 auto;padding:1rem 1.25rem 0;display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+.stat{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:1.1rem 1.1rem 1rem}
+.stat .v{font:700 1.85rem/1.1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:.95rem;font-weight:600;color:var(--ink2)}
+.stat .l{font:400 .84rem/1.45 var(--sans);color:var(--ink2);margin-top:.45rem}
+@media (max-width:820px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* prose */
+main{padding-bottom:4rem}
+section{max-width:var(--measure);margin:0 auto;padding:0 1.25rem}
+h2{font:700 1.55rem/1.25 var(--sans);letter-spacing:-.015em;margin:3.6rem 0 1rem;padding-top:1rem;border-top:1px solid var(--rule)}
+h2 .num{color:var(--ink3);font-weight:600;margin-right:.55rem}
+h3{font:600 1.12rem/1.35 var(--sans);margin:2.2rem 0 .6rem}
+p{margin:0 0 1.05rem;hyphens:auto}
+.abstract{font-size:1.06rem;background:var(--panel);border:1px solid var(--rule);border-left:3px solid var(--accent);
+  border-radius:4px 14px 14px 4px;padding:1.4rem 1.6rem;margin-top:2.8rem}
+.abstract h2{border:0;margin:0 0 .6rem;padding:0;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.abstract p:last-child{margin:0}
+ul,ol{padding-left:1.3rem;margin:0 0 1.1rem}
+li{margin:.3rem 0}
+code{font:400 .86em/1 var(--mono);background:var(--accent-soft);padding:.12em .35em;border-radius:4px}
+.math{font-style:italic;white-space:nowrap}
+.win{color:var(--win);font-weight:600}.loss{color:var(--loss);font-weight:600}
+.tag{font:600 .72rem/1 var(--sans);letter-spacing:.04em;padding:.25em .5em;border-radius:5px;vertical-align:.12em}
+.tag.win{background:var(--win-bg)}.tag.loss{background:var(--loss-bg)}
+.callout{font:400 .98rem/1.6 var(--sans);background:var(--accent-soft);border-radius:12px;padding:1rem 1.2rem;margin:1.4rem 0}
+.callout strong{font-weight:600}
+
+/* figures */
+figure{margin:2rem auto;max-width:var(--wide);padding:0 1.25rem}
+figure.col{max-width:calc(var(--measure) + 2.5rem)}
+figure .card{background:#fff;border:1px solid var(--rule);border-radius:14px;padding:1.1rem;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+figure img{display:block;width:100%;height:auto}
+figure.narrow img{max-width:30rem;margin:0 auto}
+figcaption{font:400 .9rem/1.55 var(--sans);color:var(--ink2);margin:.8rem auto 0;max-width:var(--measure)}
+figcaption b{color:var(--ink);font-weight:600}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+@media (max-width:820px){.pair{grid-template-columns:1fr}}
+
+/* tables */
+.tablewrap{max-width:var(--wide);margin:2rem auto;padding:0 1.25rem}
+.tablewrap .scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:14px}
+table.data{border-collapse:collapse;width:100%;font:400 .86rem/1.45 var(--sans);font-variant-numeric:tabular-nums}
+table.data caption{caption-side:bottom;text-align:left;font:400 .88rem/1.55 var(--sans);color:var(--ink2);padding:.8rem .2rem 0}
+table.data th,table.data td{padding:.5rem .75rem;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+table.data th:first-child,table.data td:first-child,table.data td.model{text-align:left}
+table.data thead th{font-weight:600;color:var(--ink2);font-size:.78rem;letter-spacing:.03em;text-transform:uppercase;background:color-mix(in srgb,var(--panel) 92%,var(--ink) 8%)}
+table.data tr.group th{text-align:left;font-weight:600;background:transparent;padding-top:1rem}
+table.data tbody tr:hover td{background:var(--accent-soft)}
+table.data td.best{font-weight:700}
+table.data tr.win td{color:var(--win)}table.data tr.loss td{color:var(--loss)}
+table.data .sw{display:inline-block;width:.7rem;height:.7rem;border-radius:3px;margin-right:.5rem;vertical-align:-.05rem}
+table.data .muted{color:var(--ink3);font-weight:400}
+
+/* bibtex */
+.bib{position:relative;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:1.1rem 1.2rem;margin:1rem 0}
+.bib pre{margin:0;font:400 .82rem/1.6 var(--mono);overflow-x:auto;white-space:pre}
+.bib .btn{position:absolute;top:.7rem;right:.7rem}
+ol.refs{font:400 .9rem/1.55 var(--sans);color:var(--ink2);padding-left:1.6rem}
+ol.refs li{margin:.45rem 0}
+ol.refs .t{color:var(--ink)}
+footer{border-top:1px solid var(--rule);margin-top:3rem;padding:2rem 1.25rem;text-align:center;font:400 .85rem/1.6 var(--sans);color:var(--ink2)}
+@media print{nav.top,.btns,.bib .btn{display:none}body{background:#fff}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Sections"><div class="in">
+  <a class="brand" href="#top">nanoLoop</a>
+  <div class="links">
+    <a href="#abstract">Abstract</a><a href="#method">Method</a><a href="#benchmark">Benchmark</a>
+    <a href="#results">Results</a><a href="#audit">Audit</a><a href="#limits">Limitations</a><a href="#cite">Cite</a>
+  </div>
+  <a class="btn small primary pdf" href="nanoloop-paper.pdf" download>Download PDF</a>
+</div></nav>
+
+<header class="hero" id="top">
+  <p class="kicker">Research paper · December 2026</p>
+  <h1>nanoLoop: A FLOP-Normalized Lab and Benchmark for Tiny Looped Reasoning Models</h1>
+  <p class="authors">A. Adarsh Jagannath</p>
+  <p class="affil">Woxsen University, Hyderabad, India</p>
+  <div class="btns">
+    <a class="btn primary" href="nanoloop-paper.pdf" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      Download PDF</a>
+    <a class="btn" href="https://github.com/AdarshJ173/nanoLoop">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+      Code &amp; data</a>
+    <a class="btn" href="#cite">Cite</a>
+  </div>
+</header>
+
+<div class="stats" role="list">
+  <div class="stat" role="listitem"><div class="v">{{N:dgoloh1naive}} <small>pts</small></div>
+    <div class="l">A plain 4.2M loop over a 50.4M FLOP-matched dense model, one step past training on Game of Life (<span class="win">WIN</span>)</div></div>
+  <div class="stat" role="listitem"><div class="v">{{N:paramratio}}× <small>fewer params</small></div>
+    <div class="l">Same forward FLOPs per example, and about one third fewer training FLOPs</div></div>
+  <div class="stat" role="listitem"><div class="v">{{N:nwinsblind}} <small>of {{N:ncmp}}</small></div>
+    <div class="l">Test-time search comparisons that beat blind looping at matched inference FLOPs</div></div>
+  <div class="stat" role="listitem"><div class="v">≈ $4 <small>total</small></div>
+    <div class="l">Rented GPU cost of all {{N:njson}} runs across two releases, on RTX 4090s</div></div>
+</div>
+
+<main id="main">
+<section id="abstract">
+  <div class="abstract">
+    <h2>Abstract</h2>
+    <p>Looped (recursive) Transformers reuse one small block many times and are often reported to reason better than much larger dense models. Such comparisons are hard to read when the two sides spend different amounts of compute. We present <em>nanoLoop</em>, an open, MIT-licensed PyTorch lab for looped reasoning models under 15M parameters, together with a benchmark in which every number is reported with its parameter count, its training FLOPs and its inference FLOPs, and every loop model is compared against a dense model matched on forward FLOPs.</p>
+    <p>On three synthetic tasks and a pre-registered paired-seed win rule, a plain 4.2M-parameter loop beats a 50.4M-parameter FLOP-matched dense model out of distribution on Game of Life ({{N:dgoloh1naive}} points one step past the training horizon) while using about one third fewer training FLOPs, and random-depth deep supervision wins on three out-of-distribution splits (up to {{N:dgoloh3deepsup}} points). Most other results are negative: the full stabilizer stack loses in distribution on two tasks, no single stabilizer helps on its own, maze differences vanish at five seeds, only {{N:nwinsblind}} of {{N:ncmp}} test-time search comparisons beat blind looping, and deep-to-shallow self-distillation loses to plain training on every seed. An audit of our own first release found three reporting errors, which we describe and correct.</p>
+  </div>
+</section>
+
+<section id="intro">
+  <h2><span class="num">1</span>Why compute matching matters</h2>
+  <p>A looped model applies the same block of layers again and again to a latent state, so its depth at inference is free while its parameter count stays fixed. A 4.2M-parameter block applied 48 times costs as much per example as a 50M-parameter dense stack. Comparing it against a dense model of the <em>same parameter count</em> mixes the inductive bias of weight sharing with simply spending twelve times more compute. The reverse mistake is easy too: gradients through a long recursion are usually truncated, so a loop with the same forward cost is cheaper to <em>train</em>. nanoLoop reports both numbers for every run.</p>
+  <ul>
+    <li><strong>A minimal lab.</strong> The model is one file under 300 lines; every run writes a JSON record with exact parameter, training-FLOP and inference-FLOP counts.</li>
+    <li><strong>A FLOP-normalized benchmark</strong> with hash-disjoint splits, parameter- and FLOP-matched dense baselines, and a paired-seed win rule fixed before the runs.</li>
+    <li><strong>A study of {{N:njson}} runs</strong> over two releases, including test-time search (H1) and deep-to-shallow self-distillation (H2).</li>
+    <li><strong>An audit</strong> of our own first release that found and corrected three reporting errors.</li>
+  </ul>
+</section>
+
+<section id="method">
+  <h2><span class="num">2</span>The library and the loop cell</h2>
+  <p>Three entry points (a CLI, a speedrun driver and the test suite) call six small modules. The report, the README table and every chart, table and number on this page are generated from the stored JSON records, and CI fails if the committed report drifts from a fresh one.</p>
+</section>
+<figure><div class="card"><img src="figures/fig_arch.svg" alt="System architecture: entry points, library modules, and generated artifacts" loading="lazy"></div>
+  <figcaption><b>Figure 1.</b> System architecture. Each run writes one JSON record; everything a reader sees is generated from those records.</figcaption></figure>
+
+<section>
+  <p>Tokens are embedded once. A fast low-level state <span class="math">z<sub>L</sub></span> is updated <span class="math">L</span> times per high-level cycle and the answer state <span class="math">z<sub>H</sub></span> once, always with the same shared four-layer block <span class="math">f</span> (post-norm, RoPE, RMSNorm, SwiGLU, <span class="math">d</span> = 256). With <span class="math">(H, L) = (4, 2)</span> one ACT step makes 12 block calls, i.e. 48 layer applications. The <em>stabilized</em> update bounds the step relative to the state norm (τ = 0.7), gates it with a learned scalar and renormalizes; only the last 2×2 updates carry gradients.</p>
+</section>
+<figure><div class="card"><img src="figures/fig_loop.svg" alt="The loop cell with low- and high-level cycles, update rules and the shared block" loading="lazy"></div>
+  <figcaption><b>Figure 2.</b> The loop cell, the three update rules (naive, accumulate, stabilized) and the shared block.</figcaption></figure>
+
+<section>
+  <h3>Data flow</h3>
+  <p>Task generators fix every split by a SHA-256 hash of the example, so in- and out-of-distribution sets cannot overlap. Training, evaluation and test-time search all append to the run record; the report reads only stored records.</p>
+</section>
+<figure><div class="card"><img src="figures/fig_dfd.svg" alt="Level-1 data-flow diagram from task generation to the report" loading="lazy"></div>
+  <figcaption><b>Figure 3.</b> Level-1 data-flow diagram. Every number flows from the result JSONs (D2) through the report generator (6.0).</figcaption></figure>
+
+<section id="benchmark">
+  <h2><span class="num">3</span>Benchmark</h2>
+  <p><strong>Tasks.</strong> <em>Arithmetic with hidden operators</em>: reverse-Polish expressions of 3–8 operands with the operators hidden; out of distribution means answers in 102–201. <em>Game of Life</em> (B3/S23): predict the board after <span class="math">k ≤ 4</span> steps; out of distribution asks for 1, 2, 3 or 10 more steps. <em>Mazes</em>: mark the shortest path; train on sizes 2–4, test on size 5. Each split has 2000 evaluation examples; accuracy is exact match.</p>
+  <p><strong>Models.</strong> Dense-ParamMatched (the block applied once), Dense-FLOPMatched (48 pre-norm layers, 50.4M parameters), Loop-Naive (no stabilizers), Loop-Stabilized (all four) and Loop-DeepSup (Loop-Naive trained at random depth <span class="math">H ∈ {2,…,6}</span>).</p>
+  <div class="callout"><strong>Win rule.</strong> Paired per-seed Δ against Dense-FLOPMatched. <span class="tag win">WIN</span> only if mean Δ ≥ 2.5 points (3.0 for H1), every seed is positive and mean Δ &gt; 2 s.d.; <span class="tag loss">LOSS</span> is the mirror; everything else is “no clear difference”.</div>
+</section>
+<figure class="col"><div class="card"><img src="figures/fig_cost.svg" alt="Bar chart of parameters, forward FLOPs and training FLOPs relative to the FLOP-matched dense model" loading="lazy"></div>
+  <figcaption><b>Figure 4.</b> Parameters and FLOPs relative to Dense-FLOPMatched. The loop matches its forward cost with {{N:paramratio}}× fewer parameters and about {{N:trainratio}}% of its training FLOPs.</figcaption></figure>
+<figure><div class="card"><img src="figures/fig_pipeline.svg" alt="Experimental protocol from v0.1 through the audit to v0.2" loading="lazy"></div>
+  <figcaption><b>Figure 5.</b> Protocol: v0.1, the audit, and v0.2. All phases pass through the same win rule and report generator.</figcaption></figure>
+<div class="tablewrap"><div class="scroll">{{TABLE:tab-core}}</div></div>
+
+<section id="results">
+  <h2><span class="num">4</span>Results</h2>
+  <h3>Looping helps out of distribution on Game of Life</h3>
+  <p>Loop-Naive beats Dense-FLOPMatched one step past the training horizon ({{N:dgoloh1naive}} ± {{N:sgoloh1naive}}) and three steps past ({{N:dgoloh3naive}} ± {{N:sgoloh3naive}}). Loop-DeepSup is the strongest model, winning on three out-of-distribution splits: {{N:dgoloh1deepsup}}, {{N:dgoloh2deepsup}} and {{N:dgoloh3deepsup}} points. Arithmetic shows no clear difference for Loop-Naive, and Loop-Stabilized <span class="loss">loses</span> in distribution on arithmetic ({{N:darithidstab}}) and Game of Life ({{N:dgolidstab}}).</p>
+</section>
+<figure><div class="card"><img src="figures/fig_gol_splits.svg" alt="Game of Life accuracy per split for all five models" loading="lazy"></div>
+  <figcaption><b>Figure 6.</b> Game of Life accuracy per split (mean over 3 seeds; dots are seeds). Ten steps past training is near chance for every model.</figcaption></figure>
+<figure class="col narrow"><div class="card"><img src="figures/fig_delta_forest.svg" alt="Forest plot of paired deltas against the FLOP-matched dense model" loading="lazy"></div>
+  <figcaption><b>Figure 7.</b> Paired Δ against Dense-FLOPMatched for every task, split and loop model. Filled markers pass the win rule.</figcaption></figure>
+
+<section>
+  <h3>Mazes: no clear difference at five seeds</h3>
+  <p>The v0.1 maze gap for Loop-Stabilized (+18.4 over three seeds) shrinks to {{N:dmazeon5stab}} ± {{N:smazeon5stab}} over five. Plain loops each collapse on one seed; Loop-Stabilized never does, which is the clearest benefit the stabilizers bought.</p>
+</section>
+<figure class="col narrow"><div class="card"><img src="figures/fig_maze_seeds.svg" alt="Maze accuracy per seed, in and out of distribution" loading="lazy"></div>
+  <figcaption><b>Figure 8.</b> Maze accuracy per seed. Out-of-distribution variance is large for every model.</figcaption></figure>
+
+<section>
+  <h3>No single stabilizer helps</h3>
+  <p>Adding each stabilizer alone to Loop-Naive on Game of Life (seed 0) changes the five-split mean by −0.4 to −1.4 points; recurrence-consistent dropout costs 15 points in distribution. All four together cost 6.7 points.</p>
+</section>
+<figure class="col narrow"><div class="card"><img src="figures/fig_ablation.svg" alt="Bar chart of the one-at-a-time stabilizer ablation" loading="lazy"></div>
+  <figcaption><b>Figure 9.</b> One stabilizer at a time on Game of Life, seed 0.</figcaption></figure>
+<div class="tablewrap"><div class="scroll">{{TABLE:tab-abl}}</div></div>
+
+<section>
+  <h3>Stability and gradient horizons</h3>
+  <p>Every trained model stays finite over 64 cycles, but accuracy drifts: arithmetic Loop-Naive falls from 48.9% at 4 cycles to 18.2% at 64. The bounded update keeps an untrained state norm flat while plain accumulation grows about 60×. Full backpropagation through the recurrence gives the best out-of-distribution arithmetic score at 50% more training cost (one seed).</p>
+</section>
+<figure><div class="card"><img src="figures/fig_stability.svg" alt="Accuracy versus test-time cycles up to 64, and state norm growth" loading="lazy"></div>
+  <figcaption><b>Figure 10.</b> Looping past the training depth (4 cycles) up to 64 cycles, seed 0.</figcaption></figure>
+<figure class="col narrow"><div class="card"><img src="figures/fig_horizon.svg" alt="Gradient horizon sweep: training FLOPs against accuracy" loading="lazy"></div>
+  <figcaption><b>Figure 11.</b> Gradient-horizon sweep on arithmetic (Loop-Stabilized, seed 0).</figcaption></figure>
+
+<section>
+  <h3>H1: test-time search is weak</h3>
+  <p>Five strategies (blind depth, answer or latent resampling, contraction halting and noisy majority vote) at 1–8× the base pass, with measured inference FLOPs. Only {{N:nwinsblind}} of {{N:ncmp}} search-against-blind comparisons pass, all on Loop-Stabilized where extra blind looping hurts. {{N:nbeatone}} maze settings beat stopping at 1× (best {{N:bestbeatone}} points) but none beats blind looping. Calibrated contraction halting spends {{N:contrlo}}–{{N:contrhi}}× instead of 8× and stays within {{N:contrgap}} point of blind looping: it saves compute, not accuracy.</p>
+</section>
+<figure><div class="card"><img src="figures/fig_ttc.svg" alt="Test-time compute curves for five strategies across budgets" loading="lazy"></div>
+  <figcaption><b>Figure 12.</b> Accuracy against inference budget on Game of Life OOD +1 (top) and size-5 mazes (bottom). Loop-Stabilized sweeps use 1000 examples per split; Loop-Naive and Loop-DeepSup sweeps use 500.</figcaption></figure>
+<div class="tablewrap"><div class="scroll">{{TABLE:tab-h1}}</div></div>
+
+<section>
+  <h3>H2: a deeper self is not a useful teacher</h3>
+  <p>Distilling the loop run at 2× depth into its 1× forward pass loses to plain training with the same extra FLOPs on every seed (−24 to −47 points in distribution on arithmetic). A planned Game of Life rerun with Loop-DeepSup was gated off because running it at 2× changed accuracy by {{N:gatemean}} points relative to 1×.</p>
+</section>
+<figure class="col narrow"><div class="card"><img src="figures/fig_h2.svg" alt="Per-seed in-distribution accuracy for plain training versus self-distillation" loading="lazy"></div>
+  <figcaption><b>Figure 13.</b> H2 per seed: distillation is worse on every seed.</figcaption></figure>
+<div class="tablewrap"><div class="scroll">{{TABLE:tab-h2}}</div></div>
+
+<section id="audit">
+  <h2><span class="num">5</span>Audit and corrections</h2>
+  <ol>
+    <li><strong>H1 verdict.</strong> v0.1 said no strategy beat stopping at 1×; the code only checked strategies that had already beaten blind looping. The corrected verdict is “weak and mixed”.</li>
+    <li><strong>Contraction threshold.</strong> The fixed ε = 0.01 never fired, so contraction equalled blind looping at the full budget. v0.2 calibrates it from data.</li>
+    <li><strong>Maze evidence.</strong> A three-seed gain disappeared at five seeds.</li>
+  </ol>
+  <p>Same-seed reruns moved in-distribution accuracy by at most {{N:rerunidmax}} points and maze out-of-distribution accuracy by {{N:rerunmazeood}} points, which shows how noisy that split is.</p>
+  <h3>All headline comparisons</h3>
+</section>
+<div class="tablewrap"><div class="scroll">{{TABLE:tab-head}}</div></div>
+
+<section id="limits">
+  <h2><span class="num">6</span>Limitations</h2>
+  <ul>
+    <li><strong>Scale.</strong> 4.2M parameters at <span class="math">d</span> = 256 trained for minutes; the reference recipe uses 13.6M parameters and far longer training.</li>
+    <li><strong>Statistics.</strong> Three seeds (five on mazes); ablation, stability and horizon results are seed 0 only; no correction for multiple comparisons.</li>
+    <li><strong>Evaluation sizes.</strong> H1 sweeps use 1000 (v0.1) or 500 (v0.2) examples per split rather than 2000.</li>
+    <li><strong>Tasks.</strong> Game of Life +10 can be easier than +1; arithmetic out of distribution is near chance for all models; Sudoku was not run.</li>
+  </ul>
+</section>
+
+<section id="repro">
+  <h2><span class="num">7</span>Reproducibility</h2>
+  <p>v0.1 took 3.09 GPU-hours on two RTX 4090s (about $2.75); v0.2 about 1.5 GPU-hours on one (about $1.30); {{N:trainhours}} hours of training-loop wall time in total, with PyTorch 2.8 and CUDA 12.8. Seeds 0–2 (0–4 on mazes).</p>
+  <div class="bib"><pre><code>python experiments/run_speedrun.py --phase 1   # core table, stability, H1/H2
+python experiments/run_speedrun.py --phase 2
+python experiments/run_speedrun.py --phase 3   # v0.2 seeds, models, ablation
+nanoloop report                                 # RESULTS.md + README table
+python paper/scripts/make_figures.py            # every chart, table and number here
+cd paper &amp;&amp; latexmk -pdf nanoloop.tex</code></pre></div>
+</section>
+
+<section id="cite">
+  <h2><span class="num">8</span>Cite</h2>
+  <div class="bib"><button class="btn small" id="copy" type="button" aria-label="Copy BibTeX">Copy</button><pre><code id="bibtex">@misc{jagannath2026nanoloop,
+  author       = {A. Adarsh Jagannath},
+  title        = {{nanoLoop}: A {FLOP}-Normalized Lab and Benchmark
+                  for Tiny Looped Reasoning Models},
+  year         = {2026},
+  institution  = {Woxsen University},
+  howpublished = {\url{https://github.com/AdarshJ173/nanoLoop}}
+}</code></pre></div>
+  <h3>Key references</h3>
+  <ol class="refs">{{REFS}}</ol>
+  <p style="font:400 .9rem/1.55 var(--sans);color:var(--ink2)">The full list of {{N:nrefs}} references is in the PDF. AI tools assisted with writing code and drafting this paper; all results come from the released code and result files.</p>
+</section>
+</main>
+
+<footer>
+  nanoLoop · MIT License · <a href="https://github.com/AdarshJ173/nanoLoop">github.com/AdarshJ173/nanoLoop</a> · <a href="nanoloop-paper.pdf" download>PDF</a><br>
+  Built from commit <code>{{SHA}}</code>. Every number on this page is generated from the committed result files.
+</footer>
+<script>
+document.getElementById('copy').addEventListener('click',async e=>{
+  const t=document.getElementById('bibtex').textContent;
+  try{await navigator.clipboard.writeText(t);e.target.textContent='Copied';}
+  catch{const r=document.createRange();r.selectNodeContents(document.getElementById('bibtex'));const s=getSelection();s.removeAllRanges();s.addRange(r);e.target.textContent='Selected';}
+  setTimeout(()=>e.target.textContent='Copy',1800);
+});
+</script>
+</body>
+</html>

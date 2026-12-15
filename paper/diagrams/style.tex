@@ -1,0 +1,42 @@
+% Shared look for every nanoLoop diagram: Inter, the same palette as the charts, thin strokes.
+\usepackage[sfdefault]{inter}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage[italic,defaultmathsizes]{mathastext}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric,shapes.misc}
+\definecolor{ink}{HTML}{1F1F1F}
+\definecolor{ink2}{HTML}{5C5C5C}
+\definecolor{rule}{HTML}{C9C9C9}
+\definecolor{panel}{HTML}{F5F5F4}
+\definecolor{blue}{HTML}{257DE0}
+\definecolor{orange}{HTML}{F47230}
+\definecolor{aqua}{HTML}{00A888}
+\definecolor{violet}{HTML}{6A4CE2}
+\definecolor{gray4}{HTML}{4D4D4D}
+\tikzset{
+  >={Stealth[length=4.2pt,width=3.6pt]},
+  every node/.style={font=\footnotesize, text=ink},
+  box/.style={draw=ink2, line width=0.5pt, rounded corners=2.5pt, fill=white, align=center,
+              inner xsep=5pt, inner ysep=3.5pt},
+  accent/.style={box, draw=#1, line width=0.8pt, fill=#1!8},
+  group/.style={draw=rule, line width=0.5pt, rounded corners=4pt, fill=panel, inner sep=6pt},
+  grouplabel/.style={font=\scriptsize\bfseries, text=ink2, anchor=north west},
+  flow/.style={->, draw=ink2, line width=0.55pt},
+  flowlabel/.style={font=\scriptsize, text=ink2, fill=white, inner sep=1.2pt},
+  mono/.style={font=\scriptsize\ttfamily},
+  small/.style={font=\scriptsize, text=ink2},
+}
+% \nlmod{title}{description}: a bold title line over a small description line
+\newcommand{\nlmod}[2]{{\footnotesize\bfseries #1}\\[0.5pt]{\scriptsize #2}}
+% Gane-Sarson DFD shapes: process (numbered rounded box), data store (open box with id), external entity
+\tikzset{
+  proc/.style={accent=#1, minimum width=19mm, minimum height=11mm, text width=17mm},
+  entity/.style={draw=ink, line width=0.8pt, fill=white, minimum width=18mm, minimum height=10mm, align=center,
+                 text width=16mm},
+  store/.style={draw=none, minimum width=21mm, minimum height=8mm, align=left, text width=19mm, fill=white},
+}
+\newcommand{\pnum}[1]{{\scriptsize\bfseries\color{ink2}#1}\\[-0.5pt]}
+% \openbox{node}: draw the Gane-Sarson open-ended store outline around an existing node
+\newcommand{\openbox}[1]{\draw[ink2, line width=0.6pt] (#1.north east) -- (#1.north west) -- (#1.south west) -- (#1.south east);
+  \draw[ink2, line width=0.6pt] ([xshift=6mm]#1.north west) -- ([xshift=6mm]#1.south west);}

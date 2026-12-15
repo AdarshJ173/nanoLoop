@@ -1,0 +1,50 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\scriptsize}]
+% ---- input
+\node[box] (x) {tokens $x$};
+\node[box, right=4mm of x] (emb) {Embed};
+\draw[flow] (x) -- (emb);
+% ---- L cycle
+\node[box, right=9mm of emb, yshift=7mm] (sL) {$s_L = z_L + z_H + \tilde x$};
+\node[accent=blue, right=4mm of sL, text width=17mm] (fL) {\nlmod{$f$}{shared block}};
+\node[accent=orange, right=4mm of fL] (uL) {$U_L$};
+\node[box, right=4mm of uL] (zL) {$z_L$};
+\draw[flow] (sL) -- (fL); \draw[flow] (fL) -- (uL); \draw[flow] (uL) -- (zL);
+\draw[flow] (zL.north) -- ++(0,3mm) -| (sL.north);
+\node[small, above=3.5mm] at ($(sL.north)!0.5!(zL.north)$) {repeat $L=2$ times};
+% ---- H update
+\node[box, below=9mm of sL] (sH) {$s_H = z_H + z_L$};
+\node[accent=blue, text width=17mm] at (fL |- sH) (fH) {\nlmod{$f$}{same weights}};
+\node[accent=orange] at (uL |- sH) (uH) {$U_H$};
+\node[box] at (zL |- sH) (zH) {$z_H$};
+\draw[flow] (sH) -- (fH); \draw[flow] (fH) -- (uH); \draw[flow] (uH) -- (zH);
+\draw[flow] (zL) -- (zH);
+\begin{scope}[on background layer]
+\node[group, fit=(sL)(zL)(sH)(zH), inner xsep=8pt, inner ysep=12pt, yshift=2pt] (cyc) {};
+\end{scope}
+
+\draw[flow] (zH.south) -- ++(0,-5mm) -| (sH.south);
+\node[small, below=5.5mm] at ($(sH.south)!0.5!(zH.south)$) {shaded H-cycle repeated $H=4$ times: one ACT step is 12 block calls, 48 layer applications};
+\draw[flow] (emb.east) -- ++(3mm,0) |- (sL.west);
+% ---- readout
+\node[box, right=9mm of zH, yshift=6mm] (head) {LM head $\to$ answer $\hat y$};
+\node[box, right=9mm of zH, yshift=-6mm] (q) {mean-pool $\to$ halting $q$};
+\draw[flow] (zH.east) -- ++(4mm,0) |- (head.west);
+\draw[flow] (zH.east) -- ++(4mm,0) |- (q.west);
+% ---- insets
+\node[box, anchor=north west, text width=62mm, align=left] at ([yshift=-12mm]x.west |- cyc.south) (upd)
+  {\textbf{Update rules} $U(z, c)$, with candidate $c = f(s)$\\[2pt]
+   naive:\quad $z \leftarrow c$\qquad accum:\quad $z \leftarrow z + c$\\[1pt]
+   stabilized:\quad $\Delta = c - z$,\quad $\Delta \leftarrow \Delta \,/\, \max(\|\Delta\| / \tau\|z\|,\ 1)$\\
+   \phantom{stabilized:}\quad $\alpha = \sigma(w^{\top} s + b)$,\quad $z \leftarrow \mathrm{RMSNorm}(z + \alpha \Delta)$\\
+   \phantom{stabilized:}\quad bound $\tau = 0.7$};
+\node[box, anchor=north west, text width=66mm, align=left, right=4mm of upd.north east, anchor=north west] (blk)
+  {\textbf{Shared block} $f$: 4 post-norm layers, $d = 256$, 4 heads\\[2pt]
+   $h \leftarrow \mathrm{RMSNorm}(h + \mathrm{Attn}(h))$\quad bidirectional, RoPE\\
+   $h \leftarrow \mathrm{RMSNorm}(h + \mathrm{SwiGLU}(h))$\\[2pt]
+   Gradients flow only through the last $K_H{=}2$ H-cycles\\ and, inside them, the last $K_L{=}2$ L-cycles.};
+
+\end{tikzpicture}
+\end{document}

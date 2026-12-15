@@ -1,0 +1,74 @@
+<table class="data" id="tab-core"><caption>Core results: exact-match accuracy (%), mean ± s.d. over seeds. Every loop model has the parameter count of Dense-ParamMatched and the forward FLOPs of Dense-FLOPMatched.</caption>
+<thead><tr><th>Model</th><th>Params</th><th>Fwd FLOPs/ex</th><th>Train FLOPs</th><th>Seeds</th><th>ID</th><th>OOD 1</th><th>OOD 2</th><th>OOD 3</th><th>OOD 4</th></tr></thead><tbody>
+<tr class="group"><th colspan="10">Arithmetic <span class="muted">(ID, OOD)</span></th></tr>
+<tr><td class=model><span class=sw style='background:#b3b3b3'></span>Dense-ParamMatched</td><td>4.21M</td><td>169.59M</td><td>781.45T</td><td>3</td><td>31.4 ± 2.0</td><td class=best>6.6 ± 1.3</td><td></td><td></td><td></td></tr>
+<tr><td class=model><span class=sw style='background:#4d4d4d'></span>Dense-FLOPMatched</td><td>50.37M</td><td>2.03G</td><td>9.37P</td><td>3</td><td>47.7 ± 1.3</td><td>3.3 ± 0.3</td><td></td><td></td><td></td></tr>
+<tr><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>4.21M</td><td>2.03G</td><td>6.25P</td><td>3</td><td class=best>48.4 ± 0.3</td><td>2.2 ± 0.4</td><td></td><td></td><td></td></tr>
+<tr><td class=model><span class=sw style='background:#f47230'></span>Loop-Stabilized</td><td>4.21M</td><td>2.03G</td><td>6.25P</td><td>3</td><td>44.7 ± 0.4</td><td>2.1 ± 0.1</td><td></td><td></td><td></td></tr>
+<tr class="group"><th colspan="10">Game of Life <span class="muted">(ID, OOD +1, OOD +2, OOD +3, OOD +10)</span></th></tr>
+<tr><td class=model><span class=sw style='background:#b3b3b3'></span>Dense-ParamMatched</td><td>4.20M</td><td>571.93M</td><td>702.79T</td><td>3</td><td>30.4 ± 0.7</td><td>13.5 ± 1.2</td><td>13.3 ± 1.4</td><td>14.1 ± 2.2</td><td>3.0 ± 0.1</td></tr>
+<tr><td class=model><span class=sw style='background:#4d4d4d'></span>Dense-FLOPMatched</td><td>50.36M</td><td>6.86G</td><td>8.43P</td><td>3</td><td>53.2 ± 0.8</td><td>11.6 ± 0.2</td><td>12.0 ± 0.1</td><td>11.1 ± 0.2</td><td>3.6 ± 0.6</td></tr>
+<tr><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>4.20M</td><td>6.86G</td><td>5.62P</td><td>3</td><td class=best>57.6 ± 3.2</td><td>21.6 ± 1.3</td><td>17.8 ± 3.2</td><td>18.9 ± 0.6</td><td>3.1 ± 0.0</td></tr>
+<tr><td class=model><span class=sw style='background:#f47230'></span>Loop-Stabilized</td><td>4.20M</td><td>6.86G</td><td>5.62P</td><td>3</td><td>49.6 ± 1.7</td><td>13.6 ± 7.6</td><td>12.7 ± 7.9</td><td>12.2 ± 4.7</td><td class=best>9.2 ± 10.6</td></tr>
+<tr><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>4.20M</td><td>6.86G</td><td>5.62P</td><td>3</td><td>56.8 ± 4.2</td><td class=best>22.1 ± 1.7</td><td class=best>19.5 ± 0.5</td><td class=best>21.7 ± 3.5</td><td>3.1 ± 0.1</td></tr>
+<tr class="group"><th colspan="10">Maze <span class="muted">(ID, OOD n=5)</span></th></tr>
+<tr><td class=model><span class=sw style='background:#b3b3b3'></span>Dense-ParamMatched</td><td>4.20M</td><td>1.08G</td><td>1.32P</td><td>1</td><td>83.2</td><td>18.4</td><td></td><td></td><td></td></tr>
+<tr><td class=model><span class=sw style='background:#4d4d4d'></span>Dense-FLOPMatched</td><td>50.36M</td><td>12.90G</td><td>15.85P</td><td>5</td><td class=best>99.7 ± 0.2</td><td>37.7 ± 17.2</td><td></td><td></td><td></td></tr>
+<tr><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>4.20M</td><td>12.90G</td><td>10.57P</td><td>5</td><td>73.8 ± 37.9</td><td>45.5 ± 26.6</td><td></td><td></td><td></td></tr>
+<tr><td class=model><span class=sw style='background:#f47230'></span>Loop-Stabilized</td><td>4.20M</td><td>12.90G</td><td>10.57P</td><td>5</td><td>94.7 ± 4.1</td><td class=best>49.9 ± 6.4</td><td></td><td></td><td></td></tr>
+<tr><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>4.20M</td><td>12.90G</td><td>10.57P</td><td>3</td><td>70.1 ± 49.4</td><td>43.6 ± 27.1</td><td></td><td></td><td></td></tr>
+</tbody></table>
+<table class="data" id="tab-head"><caption>Each loop model against Dense-FLOPMatched: paired per-seed Δ (model − dense), mean ± s.d. WIN requires mean Δ ≥ 2.5, every seed positive, and mean Δ &gt; 2 s.d.</caption>
+<thead><tr><th>Task</th><th>Split</th><th>Model</th><th>Δ (pts)</th><th>Seeds</th><th>Verdict</th></tr></thead><tbody>
+<tr class=''><td>Arithmetic</td><td>ID</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>0.7 ± 1.2</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Arithmetic</td><td>OOD</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>-1.1 ± 0.5</td><td>3</td><td>no clear difference</td></tr>
+<tr class='loss'><td>Arithmetic</td><td>ID</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>-2.9 ± 1.1</td><td>3</td><td>LOSS</td></tr>
+<tr class=''><td>Arithmetic</td><td>OOD</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>-1.2 ± 0.4</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Game of Life</td><td>ID</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>4.4 ± 3.3</td><td>3</td><td>no clear difference</td></tr>
+<tr class='win'><td>Game of Life</td><td>OOD +1</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>10.0 ± 1.5</td><td>3</td><td>WIN</td></tr>
+<tr class=''><td>Game of Life</td><td>OOD +2</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>5.8 ± 3.1</td><td>3</td><td>no clear difference</td></tr>
+<tr class='win'><td>Game of Life</td><td>OOD +3</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>7.8 ± 0.8</td><td>3</td><td>WIN</td></tr>
+<tr class=''><td>Game of Life</td><td>OOD +10</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>-0.6 ± 0.6</td><td>3</td><td>no clear difference</td></tr>
+<tr class='loss'><td>Game of Life</td><td>ID</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>-3.5 ± 1.6</td><td>3</td><td>LOSS</td></tr>
+<tr class=''><td>Game of Life</td><td>OOD +1</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>2.0 ± 7.6</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Game of Life</td><td>OOD +2</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>0.7 ± 7.9</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Game of Life</td><td>OOD +3</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>1.1 ± 4.9</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Game of Life</td><td>OOD +10</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>5.6 ± 10.6</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Game of Life</td><td>ID</td><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>3.6 ± 4.3</td><td>3</td><td>no clear difference</td></tr>
+<tr class='win'><td>Game of Life</td><td>OOD +1</td><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>10.5 ± 1.9</td><td>3</td><td>WIN</td></tr>
+<tr class='win'><td>Game of Life</td><td>OOD +2</td><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>7.5 ± 0.4</td><td>3</td><td>WIN</td></tr>
+<tr class='win'><td>Game of Life</td><td>OOD +3</td><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>10.6 ± 3.7</td><td>3</td><td>WIN</td></tr>
+<tr class=''><td>Game of Life</td><td>OOD +10</td><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>-0.5 ± 0.6</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Maze</td><td>ID</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>-25.9 ± 38.0</td><td>5</td><td>no clear difference</td></tr>
+<tr class=''><td>Maze</td><td>OOD n=5</td><td class=model><span class=sw style='background:#257de0'></span>Loop-Naive</td><td>7.8 ± 29.7</td><td>5</td><td>no clear difference</td></tr>
+<tr class=''><td>Maze</td><td>ID</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>-5.1 ± 4.3</td><td>5</td><td>no clear difference</td></tr>
+<tr class=''><td>Maze</td><td>OOD n=5</td><td class=model><span class=sw style='background:#f47230'></span>Loop-Stab</td><td>12.2 ± 21.0</td><td>5</td><td>no clear difference</td></tr>
+<tr class=''><td>Maze</td><td>ID</td><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>-29.6 ± 49.5</td><td>3</td><td>no clear difference</td></tr>
+<tr class=''><td>Maze</td><td>OOD n=5</td><td class=model><span class=sw style='background:#00a888'></span>Loop-DeepSup</td><td>10.3 ± 22.0</td><td>3</td><td>no clear difference</td></tr>
+</tbody></table>
+<table class="data" id="tab-abl"><caption>Stabilizer ablation on Game of Life (seed 0): Loop-Naive plus one stabilizer at a time. Δ̄ is the mean change over the five splits.</caption><thead><tr><th>Variant</th><th>ID</th><th>OOD +1</th><th>OOD +2</th><th>OOD +3</th><th>OOD +10</th><th>Δ̄</th></tr></thead><tbody>
+<tr><td>Loop-Naive</td><td>60.8</td><td>20.6</td><td>18.4</td><td>18.6</td><td>3.1</td><td>+0.0</td></tr>
+<tr><td>+ bounded update</td><td>58.9</td><td>18.5</td><td>17.3</td><td>16.8</td><td>3.1</td><td>-1.4</td></tr>
+<tr><td>+ learned gate</td><td>56.5</td><td>21.5</td><td>19.5</td><td>19.0</td><td>3.1</td><td>-0.4</td></tr>
+<tr><td>+ consist. dropout</td><td>45.4</td><td>22.8</td><td>24.2</td><td>20.7</td><td>3.1</td><td>-1.1</td></tr>
+<tr><td>+ state noise</td><td>56.4</td><td>19.4</td><td>19.3</td><td>19.3</td><td>3.1</td><td>-0.8</td></tr>
+<tr><td>All four (Loop-Stab)</td><td>50.8</td><td>4.9</td><td>3.8</td><td>6.8</td><td>21.4</td><td>-6.7</td></tr>
+</tbody></table>
+<table class="data" id="tab-h2"><caption>Deep-to-shallow self-distillation (H2) on Loop-Stabilized. Both arms continue the same checkpoint with identical extra training FLOPs (teacher passes included). Δ_OOD is the mean over OOD splits.</caption><thead><tr><th>Task</th><th>Seed</th><th>Extra FLOPs</th><th>ID distill / standard</th><th>Δ ID</th><th>Δ OOD</th></tr></thead><tbody>
+<tr><td>Arithmetic</td><td>0</td><td>2.50P</td><td>21.4 / 47.0</td><td>-25.6</td><td>-0.8</td></tr>
+<tr><td>Arithmetic</td><td>1</td><td>2.50P</td><td>0.0 / 46.7</td><td>-46.7</td><td>-2.0</td></tr>
+<tr><td>Arithmetic</td><td>2</td><td>2.50P</td><td>24.0 / 47.7</td><td>-23.7</td><td>-0.1</td></tr>
+<tr><td>Game of Life</td><td>0</td><td>4.21P</td><td>49.8 / 55.3</td><td>-5.5</td><td>-1.0</td></tr>
+<tr><td>Game of Life</td><td>1</td><td>4.21P</td><td>25.2 / 55.3</td><td>-30.1</td><td>+6.7</td></tr>
+<tr><td>Game of Life</td><td>2</td><td>4.21P</td><td>29.9 / 52.8</td><td>-22.9</td><td>-3.3</td></tr>
+</tbody></table>
+<table class="data" id="tab-h1"><caption>Every test-time search setting that passed the win rule (threshold +3.0). No setting beats both blind looping at the same budget and stopping at 1×.</caption><thead><tr><th>Setting</th><th>Method</th><th>Budget</th><th>Beats</th><th>Δ (pts)</th></tr></thead><tbody>
+<tr><td>Arithmetic OOD · Loop-Stab</td><td><code>resample_z</code></td><td>2×</td><td>blind</td><td>4.0 ± 1.6</td></tr>
+<tr><td>GoL OOD +1 · Loop-Stab</td><td><code>consistency</code></td><td>8×</td><td>blind</td><td>4.7 ± 2.2</td></tr>
+<tr><td>GoL OOD +3 · Loop-Stab</td><td><code>resample_z</code></td><td>4×</td><td>blind</td><td>5.4 ± 2.1</td></tr>
+<tr><td>Maze OOD n=5 · Loop-Stab</td><td><code>consistency</code></td><td>4×</td><td>1×</td><td>3.7 ± 0.5</td></tr>
+<tr><td>Maze OOD n=5 · Loop-Stab</td><td><code>consistency</code></td><td>8×</td><td>1×</td><td>4.2 ± 1.5</td></tr>
+<tr><td>Maze OOD n=5 · Loop-Stab</td><td><code>resample_y</code></td><td>8×</td><td>1×</td><td>3.3 ± 0.6</td></tr>
+<tr><td>Maze OOD n=5 · Loop-Stab</td><td><code>resample_z</code></td><td>4×</td><td>1×</td><td>8.0 ± 3.0</td></tr>
+<tr><td>Maze OOD n=5 · Loop-Stab</td><td><code>resample_z</code></td><td>8×</td><td>1×</td><td>10.8 ± 4.2</td></tr>
+</tbody></table>

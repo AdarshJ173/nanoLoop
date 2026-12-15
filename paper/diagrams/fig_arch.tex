@@ -1,0 +1,58 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[node distance=4mm, every node/.append style={font=\scriptsize}]
+% ---------------- entry points
+\node[box, text width=33mm] (cli) {\nlmod{CLI}{\ttfamily nanoloop train, eval,\\ sweep-ttc, bench, report}};
+\node[box, text width=33mm, below=of cli] (run) {\nlmod{Benchmark runner}{phases 1--3, one JSON per job,\\ resumable, GPU-time deadline}};
+\node[box, text width=33mm, below=of run] (ci) {\nlmod{CI (GitHub Actions)}{unit tests, CPU smoke run,\\ RESULTS.md must not drift}};
+\begin{scope}[on background layer]
+\node[group, fit=(cli)(run)(ci), inner ysep=9pt, yshift=3pt] (g1) {};
+\end{scope}
+\node[grouplabel] at (g1.north west) {ENTRY POINTS};
+% ---------------- library
+\node[accent=gray4, text width=30mm, right=12mm of cli.north east, anchor=north west] (presets)
+  {\nlmod{presets.py}{5 variants, 4 ablations,\\ per-task budgets}};
+\node[accent=gray4, text width=30mm, below=of presets] (tasks)
+  {\nlmod{tasks/}{arithmetic, GoL, maze, sudoku;\\ hash-disjoint ID/OOD splits}};
+\node[accent=orange, text width=30mm, below=of tasks] (flops)
+  {\nlmod{flops.py}{exact training and\\ inference FLOP counts}};
+\node[accent=blue, text width=30mm, right=5mm of presets] (model)
+  {\nlmod{model.py}{dense and shared-loop nets,\\ 3 update rules, deep supervision}};
+\node[accent=blue, text width=30mm, below=of model] (train)
+  {\nlmod{train.py, optim.py}{Adam-atan2, EMA, bf16,\\ torch.compile}};
+\node[accent=aqua, text width=30mm, below=of train] (eval)
+  {\nlmod{eval.py, search.py}{reloads checkpoints; exact match,\\ 5 TTC methods, stability probe}};
+\node[accent=violet, text width=67mm, below=4mm of $(flops.south west)!0.5!(eval.south east)$] (distill)
+  {\nlmod{distill.py}{deep-to-shallow self-distillation (H2); teacher FLOPs charged to the budget}};
+\begin{scope}[on background layer]
+\node[group, fit=(presets)(model)(distill), inner ysep=9pt, yshift=3pt] (g2) {};
+\end{scope}
+\node[grouplabel] at (g2.north west) {LIBRARY \;nanoloop/\; (PyTorch)};
+% ---------------- artifacts
+\node[box, text width=33mm, right=12mm of model.north east, anchor=north west] (ckpt)
+  {\nlmod{Checkpoints}{\ttfamily runs/*.pt\rmfamily\sffamily\ (EMA weights)}};
+\node[accent=orange, text width=33mm, below=7mm of ckpt] (json)
+  {\nlmod{Result records}{\ttfamily leaderboard/results/*.json\\ \sffamily metrics, FLOPs, config, git SHA}};
+\node[box, text width=33mm, below=4mm of json] (rep)
+  {\nlmod{report.py}{paired $\Delta$ and win rule $\to$\\ RESULTS.md and README tables}};
+\node[box, text width=33mm, below=4mm of rep] (paper)
+  {\nlmod{paper/}{charts, tables, numbers\\ $\to$ PDF and web page}};
+\begin{scope}[on background layer]
+\node[group, fit=(ckpt)(paper), inner ysep=9pt, yshift=3pt] (g3) {};
+\end{scope}
+\node[grouplabel] at (g3.north west) {ARTIFACTS AND REPORTS};
+% ---------------- flows
+\draw[flow] (g1.east |- run) -- node[flowlabel, above=1pt]{jobs} (g2.west |- run);
+\draw[flow] (presets) -- (model);
+\draw[flow] (tasks) -- (train);
+\draw[flow] (model) -- (train);
+\draw[flow] (train) -- (eval);
+\draw[flow] (flops.east) -- (eval.west);
+\draw[flow] (train.east) -- ++(5mm,0) |- (ckpt.west);
+\draw[flow] (eval.east) -- ++(9mm,0) |- (json.west);
+\draw[draw=ink2, line width=0.55pt] (distill.east) -| ([xshift=9mm]eval.east);
+\draw[flow] (json) -- (rep);
+\draw[flow] (rep) -- (paper);
+\end{tikzpicture}
+\end{document}

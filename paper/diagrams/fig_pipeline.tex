@@ -1,0 +1,29 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\scriptsize}, x=1mm, y=1mm]
+% ---- column headers
+\node[font=\footnotesize\bfseries, text=ink] at (0,29) {v0.1 \textnormal{\color{ink2}(3.09 GPU-h)}};
+\node[font=\footnotesize\bfseries, text=ink] at (108,29) {v0.2 \textnormal{\color{ink2}(about 1.5 GPU-h)}};
+% ---- v0.1
+\node[box, text width=48mm, align=left] (p1) at (0,16) {\nlmod{Phase 1: baselines and stress tests}{core table: 3 tasks $\times$ 4 models $\times$ 3 seeds; gradient-horizon sweep, batch-size check, 64-cycle stability probe}};
+\node[box, text width=48mm, align=left] (p2) at (0,-14) {\nlmod{Phase 2: hypotheses on Loop-Stabilized}{H1: 5 test-time methods at 4 budgets.\\ H2: deep$\to$shallow distillation vs.\ the same extra FLOPs of plain training}};
+\draw[flow] (p1) -- (p2);
+% ---- audit
+\node[accent=orange, text width=30mm, align=left] (aud) at (52,1) {\nlmod{Audit}{the H1 report checked only blind-loop winners; the fixed contraction threshold never fired; mazes had 3 seeds}};
+\draw[flow] (p1.east) -- ++(3,0) |- ([yshift=4]aud.west);
+\draw[flow] (p2.east) -- ++(3,0) |- ([yshift=-4]aud.west);
+% ---- v0.2
+\node[box, text width=52mm, align=left] (p3) at (108,16) {\nlmod{Phase 3a: more seeds, new models}{mazes to 5 seeds; Loop-DeepSup with random training depth $H\sim U\{2,\dots,6\}$; stabilizer ablation, one at a time; 4 reruns}};
+\node[box, text width=52mm, align=left] (p4) at (108,-14) {\nlmod{Phase 3b: H1 on Loop-Naive, Loop-DeepSup}{calibrated contraction thresholds (0.05, 0.1, median); H2 gate: is $2T$ looping better than $1T$? ($-$1.3 points on GoL, so H2 is skipped)}};
+\draw[flow] (aud.east) -- ++(4,0) |- (p3.west);
+\draw[flow] (aud.east) -- ++(4,0) |- (p4.west);
+\draw[flow] (p3) -- (p4);
+% ---- win rule and report
+\node[accent=aqua, text width=44mm, align=left] (win) at (170,8) {\nlmod{Win rule, per split}{paired per-seed $\Delta$ vs.\ Dense-FLOPMatched. WIN if mean $\Delta \geq 2.5$ (3.0 for H1), every seed $>0$ and mean $> 2$ s.d.; LOSS by the mirror rule; otherwise ``no clear difference''.}};
+\node[box, text width=44mm, align=left, below=5 of win] (rep) {\nlmod{Report}{RESULTS.md, README and this paper; CI fails if they drift from the JSON}};
+\draw[flow] (p3.east) -- ++(4,0) |- ([yshift=3]win.west);
+\draw[flow] (p4.east) -- ++(4,0) |- ([yshift=-3]win.west);
+\draw[flow] (win) -- (rep);
+\end{tikzpicture}
+\end{document}

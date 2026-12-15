@@ -1,0 +1,11 @@
+# LaTeX build products (the committed PDF is nanoloop-paper.pdf)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+nanoloop.pdf
+diagrams/*.pdf
+_site/

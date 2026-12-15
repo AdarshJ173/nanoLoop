@@ -1,0 +1,32 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\scriptsize}, x=1mm, y=1mm]
+\node[entity] (E1) at (0,0) {\textbf{Researcher}\\ chooses runs};
+\node[proc=gray4] (P1) at (34,20) {\pnum{1.0}Generate task data};
+\node[proc=blue] (P2) at (68,20) {\pnum{2.0}Train model};
+\node[store] (D1) at (102,20) {\textbf{D1}\quad Check-\\\phantom{\textbf{D1}}\quad points};
+\node[proc=aqua] (P4) at (136,20) {\pnum{4.0}Evaluate and search};
+\node[proc=orange] (P3) at (80,0) {\pnum{3.0}Count FLOPs};
+\node[proc=violet] (P5) at (102,-22) {\pnum{5.0}Distill (H2)};
+\node[store] (D2) at (136,-22) {\textbf{D2}\quad Result\\\phantom{\textbf{D2}}\quad records};
+\node[proc=gray4] (P6) at (170,-22) {\pnum{6.0}Aggregate and report};
+\node[store] (D3) at (170,20) {\textbf{D3}\quad RESULTS,\\\phantom{\textbf{D3}}\quad paper};
+\openbox{D1} \openbox{D2} \openbox{D3}
+% flows
+\draw[flow] (E1.north) |- node[flowlabel, pos=0.72, above=1pt]{task, seed} (P1.west);
+\draw[flow] (E1.east) -- node[flowlabel, above=1pt, pos=0.4]{variant, budget} (62,0) -- (62,14.5);
+\draw[flow] (P1) -- node[flowlabel, above=1.5pt]{train split} (P2);
+\draw[flow] (P1.north) -- ++(0,7) -| node[flowlabel, pos=0.25, above=1pt]{ID and OOD evaluation splits (hash-disjoint)} (P4.north);
+\draw[flow] (74,-5.5) ++(0,11) -- node[flowlabel, right=0.5pt, pos=0.45]{train FLOPs} (74,14.5);
+\draw[flow] (P3.east) -- (130,0) -- node[flowlabel, left=0.5pt, pos=0.45]{\begin{tabular}{@{}r@{}}inference\\FLOPs\end{tabular}} (130,14.5);
+\draw[flow] (P2) -- node[flowlabel, above=1.5pt]{weights} (D1);
+\draw[flow] (D1) -- node[flowlabel, above=1.5pt]{checkpoint} (P4);
+\draw[flow] (D1.south) -- node[flowlabel, right=0.5pt, pos=0.78]{\begin{tabular}{@{}l@{}}teacher,\\student\end{tabular}} (P5.north);
+\draw[flow] (P5) -- node[flowlabel, below=1.5pt]{H2 arms} (D2);
+\draw[flow] (142,14.5) -- node[flowlabel, right=0.5pt, pos=0.5]{\begin{tabular}{@{}l@{}}metrics,\\TTC rows,\\stability\\traces\end{tabular}} (142,-18);
+\draw[flow] (56,14.5) -- (56,-34) -- node[flowlabel, below=0.5pt]{train record: metrics, exact FLOPs, config, git SHA} (132,-34) -- (132,-26);
+\draw[flow] (D2) -- node[flowlabel, below=1.5pt]{records} (P6);
+\draw[flow] (P6) -- node[flowlabel, right=0.5pt]{\begin{tabular}{@{}l@{}}tables,\\charts,\\numbers\end{tabular}} (D3);
+\end{tikzpicture}
+\end{document}
